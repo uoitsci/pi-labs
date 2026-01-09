@@ -85,7 +85,9 @@ done
 sed -i "s/<numlock>off<\/numlock>/<numlock>on<\/numlock>/" /etc/xdg/labwc/rc.xml
 
 # Required for LGPIO to function properly (https://github.com/joan2937/lg/issues/12)
+# Set in both bash.bashrc (interactive shells) and /etc/environment (PAM sessions including Jupyter kernels)
 echo "export LG_WD=/tmp" >> /etc/bash.bashrc
+echo "LG_WD=/tmp" >> /etc/environment
 
 cat <<EOF>/tmp/eeprom-config.txt
 [all]
