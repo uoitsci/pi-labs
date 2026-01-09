@@ -28,15 +28,25 @@ sed -i 's# quiet##g' /boot/firmware/cmdline.txt
 apt remove -y lynx
 
 # Install required Python module(s)
-pip3 install --break-system-packages adafruit-circuitpython-ht16k33 \
+pip3 install --break-system-packages \
+    adafruit-circuitpython-ht16k33 \
     adafruit-blinka \
     adafruit-platformdetect \
     jupyterlab \
     arm-jupyter-kernel \
-    nbgitpuller # \
-#    rpi-lgpio
+    nbgitpuller || {
+        echo "Warning: Some pip packages failed to install"
+        echo "Retrying with --ignore-installed..."
+        pip3 install --break-system-packages --ignore-installed \
+            adafruit-circuitpython-ht16k33 \
+            adafruit-blinka \
+            adafruit-platformdetect \
+            jupyterlab \
+            arm-jupyter-kernel \
+            nbgitpuller
+    }
 
-python3 -m arm_kernel.install
+python3 -m arm_kernel.install || echo "Warning: ARM kernel installation failed"
 
 # Remove CUPS and printing support
 apt-get remove -y -q cups-\* system-config-printer\* geany
