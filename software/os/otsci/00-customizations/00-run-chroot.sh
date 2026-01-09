@@ -10,14 +10,12 @@ echo "172.16.192.138            piserver" >> /etc/hosts
 # Set raspi-config settings
 /usr/bin/raspi-config nonint do_i2c 0 # Enable I2C
 /usr/bin/raspi-config nonint do_browser firefox # Firefox
-/usr/bin/raspi-config nonint do_change_timezone America/Toronto
-/usr/bin/raspi-config nonint do_change_locale en_CA.UTF-8
-/usr/bin/raspi-config nonint do_configure_keyboard us
+# TEST: Commented out - now handled by pi-gen config (commit 3b77da7, f6a540d)
+# Remove after verifying keyboard/locale work correctly
+#/usr/bin/raspi-config nonint do_change_timezone America/Toronto
+#/usr/bin/raspi-config nonint do_change_locale en_CA.UTF-8
+#/usr/bin/raspi-config nonint do_configure_keyboard us
 /usr/bin/raspi-config nonint do_boot_behaviour B3 # Boot to GUI login
-#/usr/bin/raspi-config nonint do_wayland W1 # Use X11
-
-# Moved to Wayland after pi-gen commit a125344 broke X11
-# https://github.com/RPi-Distro/pi-gen/issues/756
 
 # Show all kernel messages
 sed -i 's# quiet##g' /boot/firmware/cmdline.txt
@@ -59,14 +57,18 @@ echo "science ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/010_science-nopasswd
 #usermod -aG sudo slocal
 #echo -n "slocal:slocal" | chpasswd
 
-# Fix Wayfire keyboard settings
-sed -i "s/pc105/pc104/" /etc/wayfire/*.ini
-sed -i "s/uk/us/" /etc/wayfire/*.ini
+# Fix Wayfire keyboard settings (if present)
+for ini_file in /etc/wayfire/*.ini; do
+    [ -f "$ini_file" ] || continue
+    sed -i "s/pc105/pc104/" "$ini_file"
+    sed -i "s/uk/us/" "$ini_file"
+done
 
-# Also fix labwc keyboard settings
+# Fix labwc and default keyboard settings
 for config_file in /etc/xdg/labwc/environment /etc/default/keyboard; do
-    sed -i "s/pc105/pc104/" "${config_file}"
-    sed -i "s/gb/us/" "${config_file}"
+    [ -f "$config_file" ] || continue
+    sed -i "s/pc105/pc104/" "$config_file"
+    sed -i "s/gb/us/" "$config_file"
 done
 
 # And numlock
