@@ -16,12 +16,21 @@ delgroup pi || true
 #
 # Make all users part of some extra local groups when logged in through lightdm
 #
-sed -i '/@include common-auth/a auth       optional   pam_group.so' /etc/pam.d/lightdm
+if [ -f /etc/pam.d/lightdm ]; then
+    sed -i '/@include common-auth/a auth       optional   pam_group.so' /etc/pam.d/lightdm
+fi
+
+# Support for labwc/greetd (Trixie default)
+if [ -f /etc/pam.d/greetd ]; then
+    grep -q pam_group.so /etc/pam.d/greetd || \
+        sed -i '/@include common-auth/a auth       optional   pam_group.so' /etc/pam.d/greetd
+fi
 
 {
     echo
     echo "# Added for Piserver"
     echo "lightdm;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input"
+    echo "greetd;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input"
 } >> /etc/security/group.conf
 
 cat <<EOF>/etc/security/pam_mount.conf.xml
