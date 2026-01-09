@@ -48,6 +48,51 @@ pip3 install --break-system-packages \
 
 python3 -m arm_kernel.install || echo "Warning: ARM kernel installation failed"
 
+# Install custom jupyter-lab wrapper for nbgitpuller integration
+# Must be after pip install to avoid being overwritten
+cat <<'JUPYTER_WRAPPER' > /usr/local/bin/jupyter-lab
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+import re
+import subprocess
+import sys
+from jupyterlab.labapp import main
+
+
+def pull_git_repo(repo_url, branch, destination):
+    command = [
+        "gitpuller",
+        repo_url,
+        branch,
+        destination
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
+        print("Repository pulled successfully:")
+        print(result.stdout)
+    except subprocess.CalledProcessError as e:
+        print(f"Failed to pull repository: {e}")
+        print("Error Output:", e.stderr)
+
+
+pull_git_repo(
+    "https://github.com/uoitsci/pi-notebooks",
+    "main",
+    "pi-notebooks"
+)
+
+if __name__ == '__main__':
+    sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])
+    sys.exit(main())
+JUPYTER_WRAPPER
+chmod 755 /usr/local/bin/jupyter-lab
+
 # Remove CUPS and printing support
 apt-get remove -y -q cups-\* system-config-printer\* geany
 
