@@ -7,10 +7,10 @@ cat <<EOF>/usr/share/initramfs-tools/hooks/zz-nfs4
 #!/bin/sh
 [ prereqs = "$1" ] && exit
 . /usr/share/initramfs-tools/hook-functions
-echo "Deleting of nfsmount (${DESTDIR}/bin/nfsmount) so that copy_exec will
-overwrite"
-rm -f ${DESTDIR}/bin/nfsmount
-copy_exec /sbin/mount.nfs /bin/nfsmount
+# Trixie uses merged-usr, so nfsmount is at /usr/bin not /bin
+# Remove both possible locations and install NFSv4-capable mount.nfs
+rm -f \${DESTDIR}/bin/nfsmount \${DESTDIR}/usr/bin/nfsmount
+copy_exec /usr/sbin/mount.nfs /usr/bin/nfsmount
 EOF
 
 chmod +x /usr/share/initramfs-tools/hooks/zz-nfs4
