@@ -22,12 +22,23 @@ echo "172.16.192.138            piserver" >> /etc/hosts
 # Show all kernel messages
 sed -i 's# quiet##g' /boot/firmware/cmdline.txt
 
+# Addressed in pigen commit 674c30e
 # RPi.GPIO is no longer supported on RPi 5
-apt remove -y python3-rpi.gpio
+#apt remove -y python3-rpi.gpio
+
+# Also remove Lynx
+apt remove -y lynx
 
 # Install required Python module(s)
 pip3 install --break-system-packages adafruit-circuitpython-ht16k33 \
-    rpi-lgpio
+    adafruit-blinka \
+    adafruit-platformdetect \
+    jupyterlab \
+    arm-jupyter-kernel \
+    nbgitpuller # \
+#    rpi-lgpio
+
+python3 -m arm_kernel.install
 
 # Remove CUPS and printing support
 apt-get remove -y -q cups-\* system-config-printer\* geany
@@ -49,17 +60,32 @@ echo "science ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/010_science-nopasswd
 #echo -n "slocal:slocal" | chpasswd
 
 # Fix Wayfire keyboard settings
+sed -i "s/pc105/pc104/" /etc/wayfire/*.ini
+sed -i "s/uk/us/" /etc/wayfire/*.ini
 
+# Also fix labwc keyboard settings
+for config_file in /etc/xdg/labwc/environment /etc/default/keyboard; do
+    sed -i "s/pc105/pc104/" "${config_file}"
+    sed -i "s/gb/us/" "${config_file}"
+done
+
+# And numlock
+sed -i "s/<numlock>off<\/numlock>/<numlock>on<\/numlock>/" /etc/xdg/labwc/rc.xml
 
 # Required for LGPIO to function properly (https://github.com/joan2937/lg/issues/12)
 echo "export LG_WD=/tmp" >> /etc/bash.bashrc
 
 cat <<EOF>/tmp/eeprom-config.txt
 [all]
-BOOT_ORDER=0xf21
+BOOT_ORDER=0xf721
 HDMI_DELAY=0
+DISABLE_HDMI=1
 EOF
 
-rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd \
-    /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-2024-02-16.bin
-rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
+EEPROM_BIN=$(ls -t /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-*.bin 2>/dev/null | head -1)
+if [ -n "$EEPROM_BIN" ]; then
+    rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd "$EEPROM_BIN"
+    rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
+else
+    echo "Warning: No EEPROM firmware found in /lib/firmware/raspberrypi/bootloader-2712/latest/"
+fi
