@@ -18,8 +18,10 @@ For full hardware-in-the-loop testing:
         --hid-host pizero.local
 """
 import argparse
+import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -295,8 +297,10 @@ def main():
             )
 
             if boot_log:
-                boot_log_path = Path("/tmp/otsci-boot.log")
-                boot_log_path.write_text(boot_log)
+                fd, name = tempfile.mkstemp(prefix="otsci-boot-", suffix=".log")
+                with os.fdopen(fd, "w") as f:
+                    f.write(boot_log)
+                boot_log_path = Path(name)
                 print(f"Boot log saved to: {boot_log_path}")
 
             if not success:

@@ -28,7 +28,7 @@ class PiKVM:
         username: str = "admin",
         password: str = "admin",
         https: bool = True,
-        verify_ssl: bool = False,
+        verify_ssl: bool | str = False,
     ):
         """Initialize PiKVM client.
 
@@ -37,7 +37,9 @@ class PiKVM:
             username: API username (default: admin)
             password: API password (default: admin)
             https: Use HTTPS (default: True)
-            verify_ssl: Verify SSL certificate (default: False for self-signed)
+            verify_ssl: True, or the path of the PiKVM's certificate to pin it.
+                PiKVM ships a self-signed certificate, so the default is False;
+                set PIKVM_CA (see functional/conftest.py) to verify.
         """
         protocol = "https" if https else "http"
         self.base_url = f"{protocol}://{host}"

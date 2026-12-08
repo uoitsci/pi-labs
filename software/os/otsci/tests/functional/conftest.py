@@ -29,7 +29,8 @@ def pytest_addoption(parser):
     # PiKVM options (replaces hdmi-device + hid-host)
     parser.addoption("--pikvm-host", action="store", help="PiKVM hostname/IP")
     parser.addoption("--pikvm-user", action="store", default="admin", help="PiKVM username")
-    parser.addoption("--pikvm-pass", action="store", default="admin", help="PiKVM password")
+    parser.addoption("--pikvm-pass", action="store", default=None,
+                     help="PiKVM password (prefer the PIKVM_PASS environment variable)")
 
 
 @pytest.fixture(scope="session")
@@ -173,7 +174,8 @@ def pikvm(request) -> Optional[PiKVM]:
     user = request.config.getoption("--pikvm-user")
     password = request.config.getoption("--pikvm-pass") or os.environ.get("PIKVM_PASS", "admin")
 
-    return PiKVM(host, user, password)
+    # PIKVM_CA: path of the PiKVM's certificate; without it TLS isn't verified
+    return PiKVM(host, user, password, verify_ssl=os.environ.get("PIKVM_CA") or False)
 
 
 @pytest.fixture(scope="session")

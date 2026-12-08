@@ -13,6 +13,13 @@ HID_HOST ?= $(shell echo $${HID_HOST:-})
 PIKVM_HOST ?= $(shell echo $${PIKVM_HOST:-})
 PIKVM_USER ?= admin
 PIKVM_PASS ?= $(shell echo $${PIKVM_PASS:-admin})
+# Credentials go to curl and pytest through the environment, never
+# on a command line where other users could see them in ps (curl 8.3+ reads
+# them with --variable).
+export PIKVM_USER PIKVM_PASS
+# PIKVM_CA=path/to/pikvm.crt verifies the PiKVM's self-signed certificate
+PIKVM_CURL = curl -sS $(if $(PIKVM_CA),--cacert "$(PIKVM_CA)",-k) \
+	--variable %PIKVM_USER --variable %PIKVM_PASS --expand-user '{{PIKVM_USER}}:{{PIKVM_PASS}}'
 
 .PHONY: help setup spec functional full quick clean power-on power-off power-cycle
 
@@ -177,7 +184,7 @@ pikvm-test:
 		echo "Error: PIKVM_HOST not set"; \
 		exit 1; \
 	fi
-	@curl -sk -u "$(PIKVM_USER):$(PIKVM_PASS)" "https://$(PIKVM_HOST)/api/info" | python3 -m json.tool && echo "PiKVM OK"
+	@$(PIKVM_CURL) "https://$(PIKVM_HOST)/api/info" | python3 -m json.tool && echo "PiKVM OK"
 
 pikvm-screenshot:
 	@if [ -z "$(PIKVM_HOST)" ]; then \
@@ -185,7 +192,7 @@ pikvm-screenshot:
 		exit 1; \
 	fi
 	@OUTFILE="/tmp/otsci-pikvm-$$(date +%Y%m%d-%H%M%S).png"; \
-	curl -sk -u "$(PIKVM_USER):$(PIKVM_PASS)" "https://$(PIKVM_HOST)/api/streamer/snapshot" -o "$$OUTFILE"; \
+	$(PIKVM_CURL) "https://$(PIKVM_HOST)/api/streamer/snapshot" -o "$$OUTFILE"; \
 	echo "Screenshot saved: $$OUTFILE"
 
 pikvm-type:
@@ -197,7 +204,7 @@ pikvm-type:
 		echo "Usage: make pikvm-type TEXT='hello world'"; \
 		exit 1; \
 	fi
-	@curl -sk -u "$(PIKVM_USER):$(PIKVM_PASS)" -X POST "https://$(PIKVM_HOST)/api/hid/print?text=$(TEXT)"
+	@$(PIKVM_CURL) -X POST -G --data-urlencode "text=$(TEXT)" "https://$(PIKVM_HOST)/api/hid/print"
 	@echo "Typed: $(TEXT)"
 
 pikvm-key:
@@ -209,7 +216,7 @@ pikvm-key:
 		echo "Usage: make pikvm-key KEY=Enter"; \
 		exit 1; \
 	fi
-	@curl -sk -u "$(PIKVM_USER):$(PIKVM_PASS)" -X POST "https://$(PIKVM_HOST)/api/hid/events/send_key?key=$(KEY)"
+	@$(PIKVM_CURL) -X POST -G --data-urlencode "key=$(KEY)" "https://$(PIKVM_HOST)/api/hid/events/send_key"
 	@echo "Pressed: $(KEY)"
 
 pikvm-power-cycle:
@@ -218,7 +225,7 @@ pikvm-power-cycle:
 		exit 1; \
 	fi
 	@echo "Power cycling via PiKVM ATX..."
-	@curl -sk -u "$(PIKVM_USER):$(PIKVM_PASS)" -X POST "https://$(PIKVM_HOST)/api/atx/power?action=reset_hard"
+	@$(PIKVM_CURL) -X POST "https://$(PIKVM_HOST)/api/atx/power?action=reset_hard"
 
 # Full test with PiKVM
 pikvm-full:
@@ -238,7 +245,6 @@ pikvm-full:
 		--test-pi-ip="$(TEST_PI_IP)" \
 		--pikvm-host="$(PIKVM_HOST)" \
 		--pikvm-user="$(PIKVM_USER)" \
-		--pikvm-pass="$(PIKVM_PASS)" \
 		$(if $(POE_SWITCH),--poe-switch="$(POE_SWITCH)") \
 		$(if $(POE_PORT),--poe-port="$(POE_PORT)") \
 		-v
