@@ -43,7 +43,11 @@ def guest(request, artifacts):
     g.state = g.start()
     # Keep the user's systemd instance and /run/user/<uid> alive between the
     # short `su -l` sessions the tests use (LightDM would hold a session open).
-    g.run(f"loginctl enable-linger {USER}", check=True)
+    try:
+        g.enable_linger(USER)
+    except Exception:
+        g.stop()   # or the next module's guest finds its ports (rpcbind) taken
+        raise
     yield g
     (artifacts / f"boot-journal-{request.module.__name__.split('.')[-1]}.txt").write_text(
         g.run("journalctl -b --no-pager -o short-monotonic", timeout=60).stdout)

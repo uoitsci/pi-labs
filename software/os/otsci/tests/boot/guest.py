@@ -92,6 +92,19 @@ class Guest:
         res = self.run("systemctl is-system-running --wait", timeout=timeout)
         return res.stdout.strip()
 
+    def enable_linger(self, user: str, timeout: int = 30):
+        """loginctl enable-linger, retried: logind can still refuse it for a
+        moment after the boot reports finished (seen ~1 run in 3)."""
+        deadline = time.time() + timeout
+        while True:
+            res = self.run(f"loginctl enable-linger {shlex.quote(user)}")
+            if res.returncode == 0:
+                return
+            if time.time() > deadline:
+                raise RuntimeError(f"enable-linger {user} failed: {res.stderr.strip()}\n"
+                                   + self.run("systemctl status systemd-logind --no-pager").stdout)
+            time.sleep(2)
+
     def crash(self):
         """Pull the plug: SIGKILL the guest's init, which kills every process
         in its PID namespace at once (no shutdown, no logout, nothing flushed by

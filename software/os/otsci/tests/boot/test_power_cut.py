@@ -108,7 +108,7 @@ def cut(request, user, browser):
     g = Guest(rootfs, rootfs.parent.parent / ".power-cut-test")
     try:
         g.start()
-        g.run(f"loginctl enable-linger {user}", check=True)
+        g.enable_linger(user)
         g.run(f"cd ~ && {DIRTY_HOME}", user=user, check=True)
 
         # --- an earlier session left a notebook open (saved layout on the home)
@@ -137,7 +137,7 @@ def cut(request, user, browser):
         g.crash()
         time.sleep(16)        # the launcher leaves backups younger than 15 s alone
         g.state = g.start()
-        g.run(f"loginctl enable-linger {user}", check=True)
+        g.enable_linger(user)
         start_session(g, user)
         g.server = wait_for(lambda: jupyter_server(g), timeout=180)
         g.before = before
