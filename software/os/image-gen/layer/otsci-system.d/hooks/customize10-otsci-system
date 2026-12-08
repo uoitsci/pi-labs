@@ -7,26 +7,6 @@ ROOTFS_DIR=$1
 # The device layer writes its sudo rule with the default umask; sudoers.d is 0440
 find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
 
-# Initramfs: dracut, for both images (netboot adds its modules in otsci-netboot).
-# Installed here, not as a layer package, so apt swaps it in for the
-# initramfs-tools the SD/USB layout (image-rpios) pulls in. rpi-image-gen's
-# customize60-dracut builds the initramfs (generic, every installed kernel: Pi 5
-# only) after all layer hooks, with image-rpios's root-by-label module, and the
-# firmware package's kernel hook copies it to /boot/firmware.
-chroot "$1" apt-get install -y -q dracut
-# ...and leaves the rest of initramfs-tools behind; some rpi-image-gen hooks
-# choose the initramfs-tools path when /etc/initramfs-tools exists
-for p in initramfs-tools initramfs-tools-core initramfs-tools-bin klibc-utils libklibc; do
-    if chroot "$1" dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^[ir]'; then
-        chroot "$1" apt-get purge -y -q "$p"
-    fi
-done
-rm -rf "$1/etc/initramfs-tools"
-cat > "$1/etc/dracut.conf.d/50-otsci.conf" <<'CONF'
-# Not used on a lab Pi; keeps the initramfs small (netboot loads it over TFTP)
-omit_dracutmodules+=" plymouth crypt dm lvm mdraid nvdimm qemu qemu-net virtiofs resume lunmask "
-CONF
-
 # /usr/share/dict/words: Canadian English
 chroot "$1" select-default-wordlist --set-default='^canadian'
 chroot "$1" readlink -f /usr/share/dict/words | grep -q canadian-english

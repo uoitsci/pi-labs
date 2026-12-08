@@ -36,15 +36,16 @@ base to go stale and no `clean-base`.
 config/otsci-common.yaml    Pi 5, Canadian English, base layers + ours (both images)
 config/otsci-sd.yaml        + local science account (TAs offline), SD/USB disk
 config/otsci-netboot.yaml   + otsci-netboot layer, NFS server/path
-layer/otsci-system.yaml     packages the labs need; dracut; boot settings as fragments
+layer/otsci-system.yaml     packages the labs need; boot settings as fragments
 layer/otsci-desktop.yaml    Wayland desktop core, Chromium
 layer/otsci-jupyter.yaml    JupyterLab etc. (uv)
 layer/otsci-session.yaml    power-cut hardening
-layer/otsci-netboot.yaml    NFS root + RAM overlay (dracut modules), LDAP users,
+layer/otsci-netboot.yaml    LDAP users,
                             SSHFS homes, no local account
-image/netboot/              "image" layout for netboot: NFS kernel command
-                            line + rootfs tarball instead of a disk image
-lib/run-pigen-stage.sh      runs one of our pi-gen stage directories
+image/netboot/              "image" layout for netboot: dracut initramfs, NFS
+                            kernel command line, rootfs tarball (no disk image)
+layer/*.d/customize.overlay files each layer installs (applied by rpi-image-gen)
+lib/conf.sh                 edit helpers for stock files with no drop-in point
 ```
 
 Both images build the same layer stack (`otsci-common`); the SD/USB image adds
@@ -52,14 +53,12 @@ only its disk layout and a local account, the netboot image adds the
 `otsci-netboot` layer and its NFS layout. The SD image has no LDAP to switch
 off; netboot only removes the device layer's default local user.
 
-The desktop layer runs the pi-gen stage script (`../otsci/01-desktop`)
-unchanged, and the session, Jupyter and netboot layers install the pi-gen
-stages' `files/` trees, so both builds share
-one copy of them during the spike. The system, Jupyter and netboot steps are
-rewritten: the Jupyter one to use uv, the others because rpi-image-gen
-generates `cmdline.txt` and `config.txt` from per-layer fragments
-(`layer/*.d/for/linux-base/cmdline.d/`, `.../config.txt.d/`) instead of
-shipping files to edit.
+The layers follow rpi-image-gen's own conventions and don't reach outside
+`image-gen/`: packages and short steps in the layer YAML, files in
+`<layer>.d/customize.overlay/`, boot settings as `cmdline.d`/`config.txt.d`
+fragments, hooks in `<layer>.d/hooks/` for what's left (edits to stock files
+that have no drop-in point). The files started as copies of the pi-gen
+stages' (`../otsci`, `../piserver`), which pi-gen still uses.
 
 ## What differs from the pi-gen image
 
@@ -79,12 +78,16 @@ shipping files to edit.
 - **Netboot** has no disk image: `image/netboot` puts
   `root=nfs4:<server>:<path> ip=dhcp rootovl` on the kernel command line and
   packs the root filesystem into a tarball for the server.
-- **dracut** builds the initramfs, not initramfs-tools: its `nfs` and
+- **Initramfs per image layout**, as in rpi-image-gen's own layouts. The
+  SD/USB image uses `image-rpios` unchanged (initramfs-tools, finds its root
+  by label). The netboot layout (`image/netboot`) uses dracut: its `nfs` and
   `network-manager` modules mount the root over NFSv4 (read-only) and its
   `overlay-root` module (`rootovl`) puts a RAM overlay on top. That replaces
-  overlayroot and pi-gen's `zz-nfs4` initramfs hook. rpi-image-gen builds the
-  initramfs (`customize60-dracut`, generic, Pi 5 kernel only); we only add
-  `/etc/dracut.conf.d/50-otsci.conf`. `systemd.volatile=overlay` was the first
+  overlayroot and pi-gen's `zz-nfs4` initramfs hook. The layout installs
+  dracut from a customize hook, like `image-rpios`'s own `customize05-pkgs`
+  (the Raspberry Pi desktop's splash package needs initramfs-tools while it
+  installs), and ships `image.d/device/dracut.conf.d/`; rpi-image-gen's
+  `customize60-dracut` builds it (generic, Pi 5 kernel only). `systemd.volatile=overlay` was the first
   idea, but dracut mounts an NFS root from its network queue, which isn't
   ordered before systemd's volatile-root service; `rootovl` runs after the
   mount (pre-pivot) and is meant for exactly this.
@@ -125,7 +128,7 @@ shipping files to edit.
 | Netboot root filesystem | 2.6 GB, 944 packages | 5.6 GB, 1659 packages |
 | Netboot tarball (zstd) | 894 MB | — |
 | SD/USB image | 4.3 GB raw (3.3 GB allocated); 2.6 GB rootfs, 936 packages | — |
-| Initramfs (dracut) | netboot 33 MB, SD 20 MB | — |
+| Initramfs | netboot 33 MB (dracut), SD 22 MB (initramfs-tools) | — |
 
 Tests (shared `../otsci/tests`): spec SD 70 passed, 8 skipped (netboot-only,
 Firefox-only); netboot 74 passed, 4 skipped; boot (nspawn, SD rootfs) 37
@@ -139,13 +142,15 @@ kernel) and `cmdline.txt`. To check on a Pi:
 - netboot: the root mounts, `findmnt /` shows the overlay, and the
   NetworkManager in the running system keeps the interface the root is on
   (the initramfs's NetworkManager hands it over);
-- SD and USB: the dracut initramfs finds the root by label;
+- SD and USB: the initramfs finds the root by label;
 - Chromium with a real lab notebook on a 2 GB Pi.
 
 ## Decisions
 
 1. **One browser: Chromium.** Done.
-2. **dracut** for both images. Done (`rootovl`, not `systemd.volatile`: see above).
+2. **dracut** for netboot (`rootovl`, not `systemd.volatile`: see above). The
+   SD/USB image keeps `image-rpios`'s initramfs-tools: each image layout picks
+   its own, as in rpi-image-gen.
 3. **One layer stack** for both images: the SD image is the common stack
    plus its disk layout and local account; netboot adds one layer
    (`otsci-netboot`). Still two full builds, not one root filesystem: building

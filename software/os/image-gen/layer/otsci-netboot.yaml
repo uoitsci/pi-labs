@@ -3,7 +3,7 @@
 # X-Env-Layer-Category: otsci
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Desc: Lab netboot client: shared read-only NFS root with a RAM
-#  overlay (dracut initramfs: nfs + overlay-root), LDAP users with SSHFS homes
+#  overlay (from the image layout, image/netboot), LDAP users with SSHFS homes
 #  from piserver, per-boot identity (machine-id, SSH host keys), zram swap.
 #  (pi-gen: ../piserver/00-netboot)
 # X-Env-Layer-Requires: otsci-session
@@ -18,7 +18,6 @@ mmdebstrap:
       libnss-ldapd libnss-ldapd/nsswitch multiselect group, passwd, shadow
       EOF
   packages:
-    # dracut, dracut-network: from the hooks (otsci-system, otsci-netboot)
     - nfs-common
     - nslcd
     - libnss-ldapd

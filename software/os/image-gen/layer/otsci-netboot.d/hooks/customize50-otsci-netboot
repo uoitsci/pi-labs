@@ -9,14 +9,6 @@ ROOTFS_DIR=$1
 # Files (Chromium cache flags, zram swap, pam_mount for SSHFS homes) are in
 # customize.overlay.
 
-# --- Initramfs: dracut (otsci-system) with the network root modules --------------------
-chroot "$1" apt-get install -y -q dracut-network
-cat > "$1/etc/dracut.conf.d/60-otsci-netboot.conf" <<'CONF'
-# NFS root over the network (NetworkManager, as in the running system), with a
-# RAM overlay (overlay-root: "rootovl" on the kernel command line)
-add_dracutmodules+=" nfs network-manager overlay-root "
-CONF
-
 # --- Campus network -------------------------------------------------------------
 echo "172.16.192.138            piserver" | append_once /etc/hosts piserver
 # Campus DNS (pi-gen: the kernel's ip=dhcp configured the interface but not
