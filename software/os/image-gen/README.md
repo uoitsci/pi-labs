@@ -101,9 +101,9 @@ shipping files to edit.
 
 | | rpi-image-gen | pi-gen |
 |---|---|---|
-| Netboot root filesystem | 2.8 GB, 942 packages | 5.6 GB, 1659 packages |
+| Netboot root filesystem | 2.8 GB, 945 packages | 5.6 GB, 1659 packages |
 | Netboot tarball (zstd) | 1.0 GB | — |
-| SD/USB image | 4.7 GB raw (3.6 GB allocated) | — |
+| SD/USB image | 4.7 GB raw (3.6 GB allocated); 2.8 GB rootfs, 938 packages | — |
 
 Tests (shared `../otsci/tests`): spec SD 72 passed, 6 skipped (netboot-only), netboot 76 passed, 2 skipped; boot
 (nspawn, SD rootfs) 37 passed. Netboot is checked by the spec tests and by
@@ -115,7 +115,8 @@ inspecting the initramfs (NFS mount and overlayroot present) and
 Simplifications the spike suggests, not made yet:
 
 1. **One browser.** Firefox and Chromium are both installed; dropping Chromium
-   saves about 380 MB of root filesystem and one browser to keep configured.
+   saves about 380 MB of disk (Firefox takes about 295 MB) and one browser to
+   keep configured. RAM use per browser was not measured.
 2. **dracut instead of initramfs-tools + overlayroot.** dracut mounts NFSv4
    natively and `systemd.volatile=overlay` gives the same throw-away root
    writes, which would replace overlayroot and our `zz-nfs4` initramfs hook.
