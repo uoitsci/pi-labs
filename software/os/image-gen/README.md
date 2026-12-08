@@ -38,7 +38,7 @@ config/otsci-sd.yaml        + local science account (TAs offline), SD/USB disk
 config/otsci-netboot.yaml   + otsci-netboot layer, NFS server/path
 layer/otsci-system.yaml     packages the labs need; dracut; boot settings as fragments
 layer/otsci-desktop.yaml    Wayland desktop core, Chromium
-layer/otsci-jupyter.yaml    JupyterLab etc. (pip)
+layer/otsci-jupyter.yaml    JupyterLab etc. (uv)
 layer/otsci-session.yaml    power-cut hardening
 layer/otsci-netboot.yaml    NFS root + RAM overlay (dracut modules), LDAP users,
                             SSHFS homes, no local account
@@ -146,10 +146,12 @@ kernel) and `cmdline.txt`. To check on a Pi:
 
 1. **One browser: Chromium.** Done.
 2. **dracut** for both images. Done (`rootovl`, not `systemd.volatile`: see above).
-3. **One layer stack** for both images. Done: the SD image is the common stack
-   plus its disk layout; netboot adds one layer. Building both from one
-   chroot (`rpi-image-gen build -f`, then `-i` per image) isn't possible while
-   netboot adds packages; two builds share the download caches instead.
+3. **One layer stack** for both images: the SD image is the common stack
+   plus its disk layout and local account; netboot adds one layer
+   (`otsci-netboot`). Still two full builds, not one root filesystem: building
+   both from one chroot (`rpi-image-gen build -f`, then `-i` per image) would
+   need netboot's packages (LDAP, SSHFS) in the SD image too. The two builds
+   share the download caches.
 4. **Local account** only on the SD/USB image (TAs offline): `science`, its
    password as a hash in `config/otsci-sd.yaml` (rpi-image-gen's policy rejects
    the plain text). Netboot users, `science` included, come from LDAP.

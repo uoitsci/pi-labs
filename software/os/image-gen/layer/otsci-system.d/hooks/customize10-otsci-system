@@ -14,6 +14,14 @@ find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
 # only) after all layer hooks, with image-rpios's root-by-label module, and the
 # firmware package's kernel hook copies it to /boot/firmware.
 chroot "$1" apt-get install -y -q dracut
+# ...and leaves the rest of initramfs-tools behind; some rpi-image-gen hooks
+# choose the initramfs-tools path when /etc/initramfs-tools exists
+for p in initramfs-tools initramfs-tools-core initramfs-tools-bin klibc-utils libklibc; do
+    if chroot "$1" dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^[ir]'; then
+        chroot "$1" apt-get purge -y -q "$p"
+    fi
+done
+rm -rf "$1/etc/initramfs-tools"
 cat > "$1/etc/dracut.conf.d/50-otsci.conf" <<'CONF'
 # Not used on a lab Pi; keeps the initramfs small (netboot loads it over TFTP)
 omit_dracutmodules+=" plymouth crypt dm lvm mdraid nvdimm qemu qemu-net virtiofs resume lunmask "
