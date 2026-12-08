@@ -1,0 +1,18 @@
+#!/bin/bash -e
+# otsci/02-jupyter (on the build host): caches for the pip install in 01-run-chroot.sh.
+
+# Persistent pip cache shared by all builds (avoids recompiling e.g. keystone-engine).
+# Lives in pi-gen/work/ (ignored by git, survives 'make clean').
+# pi-gen unmounts everything under the stage work dir when the stage ends.
+PIP_CACHE_HOST="$(dirname "${WORK_DIR}")/pip-cache"
+PIP_CACHE_CHROOT="${ROOTFS_DIR}/var/cache/pip"
+mkdir -p "${PIP_CACHE_HOST}" "${PIP_CACHE_CHROOT}"
+mountpoint -q "${PIP_CACHE_CHROOT}" || mount --bind "${PIP_CACHE_HOST}" "${PIP_CACHE_CHROOT}"
+
+# Optional pre-built wheels (${OS_DIR}/wheels), offered to pip via --find-links
+WHEELS_HOST="${OS_DIR}/wheels"
+WHEELS_CHROOT="${ROOTFS_DIR}/var/cache/wheels"
+mkdir -p "${WHEELS_CHROOT}"
+if [ -d "${WHEELS_HOST}" ]; then
+    mountpoint -q "${WHEELS_CHROOT}" || mount --bind "${WHEELS_HOST}" "${WHEELS_CHROOT}"
+fi

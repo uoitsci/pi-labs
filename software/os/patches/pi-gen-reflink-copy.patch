@@ -1,0 +1,18 @@
+diff --git a/scripts/common b/scripts/common
+index 55b43bd..6c13204 100644
+--- a/scripts/common
++++ b/scripts/common
+@@ -37,7 +37,12 @@ copy_previous(){
+ 		false
+ 	fi
+ 	mkdir -p "${ROOTFS_DIR}"
+-	rsync -aHAXx --numeric-ids --exclude var/cache/apt/archives "${PREV_ROOTFS_DIR}/" "${ROOTFS_DIR}/"
++	# otsci: reflink copy-on-write instead of rsync. On XFS/Btrfs each stage
++	# only costs the blocks it changes; elsewhere --reflink=auto falls back to
++	# a plain copy. -a keeps owners numerically, hardlinks, xattrs and ACLs;
++	# -x matches rsync -x (stay on one filesystem).
++	cp -ax --reflink=auto "${PREV_ROOTFS_DIR}/." "${ROOTFS_DIR}/"
++	rm -rf "${ROOTFS_DIR}/var/cache/apt/archives/"*.deb
+ }
+ export -f copy_previous
+ 

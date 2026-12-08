@@ -1,0 +1,10 @@
+idle
+vim
+cmake
+# rpd-applications no longer pulls in a browser (only browser-choice,
+# which installs one at runtime via PackageKit); install both explicitly.
+firefox
+chromium
+# Canadian English spelling (replaces en_GB, removed in 00-run-chroot.sh)
+hunspell-en-ca
+wcanadian

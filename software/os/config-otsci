@@ -1,0 +1,23 @@
+# OTU Science standalone SD card image
+# Build: make standalone   (see Makefile; output in pi-gen/deploy/)
+
+# Directory holding this config and our stages (works wherever the repo lives)
+export OS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+IMG_NAME='otsci'
+STAGE_LIST="stage0 stage1 stage2 stage3 stage4 ${OS_DIR}/otsci ${OS_DIR}/standalone"
+
+# Local science user
+FIRST_USER_NAME=science
+FIRST_USER_PASS=science
+DISABLE_FIRST_BOOT_USER_RENAME=1
+PASSWORDLESS_SUDO=1   # sudo without a password (stage2, so needs `make clean-base`)
+
+# Locale/timezone/keyboard
+LOCALE_DEFAULT='en_CA.UTF-8'
+TIMEZONE_DEFAULT='America/Toronto'
+KEYBOARD_KEYMAP='us'
+KEYBOARD_LAYOUT='English (US)'
+
+ENABLE_SSH=1
+DEPLOY_COMPRESSION='xz'

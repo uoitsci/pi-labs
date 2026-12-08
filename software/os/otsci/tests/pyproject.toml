@@ -1,0 +1,39 @@
+[project]
+name = "otsci-tests"
+version = "0.1.0"
+description = "OTSCI Image Testing Suite"
+requires-python = ">=3.11"
+dependencies = [
+    # Spec tests
+    "pytest>=7.0.0",
+    "pytest-testinfra>=10.0.0",
+    # Functional tests
+    "pysnmp>=4.4.0",
+    "pyserial>=3.5",
+    "paramiko>=3.0.0",
+    "pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest-html",
+    "pytest-xdist",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["spec", "functional"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+addopts = "-v --tb=short"
+markers = [
+    "quick: Fast tests suitable for CI",
+    "slow: Slower tests for comprehensive validation",
+    "requires_hardware: Tests requiring physical test rig",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest-html",
+    "pytest-xdist",
+]

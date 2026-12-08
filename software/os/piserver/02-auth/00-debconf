@@ -1,3 +1,0 @@
-nslcd nslcd/ldap-uris string ldap://piserver
-nslcd nslcd/ldap-base string dc=raspberrypi,dc=local
-libnss-ldapd libnss-ldapd/nsswitch multiselect group, passwd, shadow
