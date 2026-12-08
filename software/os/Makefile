@@ -6,6 +6,7 @@
 #   make spec            static tests against the built rootfs trees
 #   make boot-test       boot the standalone rootfs (systemd-nspawn) and test the
 #                        running system: localization, desktop, JupyterLab, labs
+#   make trace           list every file the booted image opens (after upstream updates)
 #
 # Stages 0-4 (upstream Raspberry Pi OS desktop) are a cached base: once
 # pi-gen/work/otsci/stage4 exists, later builds skip them and only re-run our
@@ -52,7 +53,7 @@ define run_build
 	exit $$rc
 endef
 
-.PHONY: help all standalone netboot spec boot-test prepare prune clean-base clean \
+.PHONY: help all standalone netboot spec boot-test trace prepare prune clean-base clean \
 	container-image container-fetch
 
 help:
@@ -93,6 +94,7 @@ netboot: prepare
 	@echo "NFS root: $(NB)/piserver/rootfs"
 
 spec:
+	@bash "$(OS_DIR)/lib/tests/test-conf.sh" | tail -1
 	@for r in "$(SA)/standalone/rootfs" "$(NB)/piserver/rootfs"; do \
 		[ -d "$$r" ] || continue; echo "=== spec tests: $$r"; \
 		(cd "$(OS_DIR)/otsci/tests" && python3 -m pytest spec --rootfs-path="$$r" -p no:cacheprovider -q) || rc=1; \
@@ -103,6 +105,12 @@ spec:
 boot-test:
 	cd "$(OS_DIR)/otsci/tests" && $(SUDO) python3 -m pytest boot -p no:cacheprovider -q -rfEs \
 		--boot-rootfs="$(SA)/standalone/rootfs" --artifacts="$(OS_DIR)/otsci/tests/artifacts"
+
+# Every file the image opens during boot, login, desktop and JupyterLab
+trace:
+	mkdir -p "$(OS_DIR)/otsci/tests/artifacts"
+	cd "$(OS_DIR)/otsci/tests" && $(SUDO) python3 -m boot.trace_files \
+		"$(SA)/standalone/rootfs" "$(OS_DIR)/otsci/tests/artifacts/opened-files.txt"
 
 prune:
 	@[ -d "$(SA)/stage4/rootfs" ] || [ -d "$(NB)/stage4/rootfs" ] || { echo "no stage4 to keep"; exit 1; }

@@ -10,7 +10,7 @@ RUN apt-get -y update && \
         dosfstools e2fsprogs libcap2-bin grep rsync xz-utils curl xxd file \
         git kmod bc gpg pigz arch-test fdisk udev ca-certificates \
         make patch python3 python3-pytest \
-        systemd-container procps curl \
+        systemd-container procps curl fatrace \
     && rm -rf /var/lib/apt/lists/*
 
 # The repository (software/os) is bind-mounted here; pi-gen/work and

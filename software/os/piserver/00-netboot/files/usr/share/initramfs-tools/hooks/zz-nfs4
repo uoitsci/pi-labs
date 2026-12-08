@@ -1,0 +1,7 @@
+#!/bin/sh
+[ prereqs = "$1" ] && exit
+. /usr/share/initramfs-tools/hook-functions
+# Remove default nfsmount (doesn't support NFSv4)
+rm -f ${DESTDIR}/bin/nfsmount ${DESTDIR}/usr/bin/nfsmount
+# Install NFSv4-capable mount.nfs
+copy_exec /usr/sbin/mount.nfs /usr/bin/nfsmount

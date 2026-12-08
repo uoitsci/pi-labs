@@ -25,13 +25,21 @@ software/os/
 ├── config-otsci             Standalone SD image: stage0-4, otsci, standalone
 ├── config-otsci-netboot     Netboot root: stage0-4, otsci, piserver
 ├── standalone/              Exports the SD card image
+├── lib/conf.sh              Checked edit helpers for stock config files
 ├── piserver/                Network boot, read-only root, LDAP and SSHFS
 │   ├── prerun.sh            Stage initialization
-│   └── 00-netboot/          All piserver configuration (one initramfs rebuild)
+│   └── 00-netboot/          files/ to install, 01-run.sh (host edits),
+│                            02-run-chroot.sh (services, users, one initramfs rebuild)
 └── otsci/                   Ontario Tech customizations
     ├── prerun.sh            Stage initialization
-    └── 00-customizations/   Tools and configuration
+    ├── 00-system/           Packages, raspi-config, locale/keyboard, boot config, EEPROM
+    ├── 01-desktop/          Branding, login screen, taskbar
+    └── 02-jupyter/          JupyterLab, lab libraries, ARM kernel, launcher
 ```
+
+Each sub-stage keeps files it ships under `files/`, laid out as they appear in
+the image. Stock files with no override point are edited with the helpers in
+`lib/conf.sh`, which fail the build if the setting they expect isn't there.
 
 Each stage runs sequentially and builds on the earlier stage's output.
 
@@ -280,7 +288,7 @@ Run `make` in `software/os`. See [`software/os/docs/building.md`](../../software
 Stages run in this order:
 
 1. `pi-gen` stage0 through stage4 (Raspberry Pi OS desktop, cached between builds)
-2. `otsci/00-customizations`
+2. `otsci/00-system`, `otsci/01-desktop`, `otsci/02-jupyter`
 3. `standalone` (SD card image export) or `piserver/00-netboot` (netboot root)
 
 ## Data flow

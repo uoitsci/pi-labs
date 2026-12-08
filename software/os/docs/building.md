@@ -17,6 +17,65 @@ make netboot
 make spec         # spec tests against whichever rootfs trees exist
 ```
 
+## Customizing the image
+
+Our stages are pi-gen sub-stages, each split by where the work runs:
+
+| Stage | What |
+|-------|------|
+| `otsci/00-system` | Packages, `raspi-config` settings, Canadian locale/keyboard/dictionaries, kernel command line, EEPROM |
+| `otsci/01-desktop` | Wallpaper, login screen, taskbar |
+| `otsci/02-jupyter` | JupyterLab, lab libraries, ARM kernel, the `jupyter-lab` launcher |
+| `piserver/00-netboot` | NFS root, read-only root, LDAP + SSHFS homes, per-client identity |
+| `standalone` | SD card image export |
+
+Inside a sub-stage, pi-gen runs `NN-debconf`, `NN-packages`, `NN-run.sh` (on
+the build host) and `NN-run-chroot.sh` (inside the image) for NN = 00, 01, ...
+Scripts must be executable or pi-gen silently skips them.
+
+How to change something, in order of preference:
+
+1. **Ship a file.** Put it under the sub-stage's `files/` at the path it
+   should have in the image; `install_tree files` installs it, owned by root
+   (mode 0755 if executable in git, else 0644).
+2. **Use a drop-in directory the program really reads** (`/etc/chromium.d`,
+   Firefox `policies.json`, `/etc/systemd/system`, `sudoers.d`, ...).
+3. **Use the platform's own mechanism**: pi-gen config (`LOCALE_DEFAULT`,
+   `PASSWORDLESS_SUDO`, ...), debconf, `raspi-config nonint ...`.
+4. **Edit a stock file** with the helpers in `lib/conf.sh` (`ini_set`,
+   `ini_add`, `ini_remove_word`, `replace_line`, `delete_lines`,
+   `insert_after`, `append_once`). They fail the build if what they expect to
+   change isn't there, so an upstream rename can't become a silent no-op.
+   Unit tests: `bash lib/tests/test-conf.sh`.
+
+Stock files we edit because they have no override point:
+
+| File | Why there's no alternative |
+|------|----------------------------|
+| `/etc/xdg/wf-panel-pi/wf-panel-pi.ini` | The panel reads system defaults only from this path |
+| `/etc/xdg/pcmanfm/default/desktop-items-*.conf` | pcmanfm's per-profile defaults; no drop-ins |
+| `/etc/lightdm/pi-greeter.conf` | The greeter reads only this file |
+| `/etc/lightdm/lightdm.conf` | Read after `lightdm.conf.d`, and sets `greeter-hide-users` itself |
+| `/etc/xdg/labwc/rc.xml`, `labwc*/environment` | labwc has no drop-in directory; Raspberry Pi OS ships UK keyboard values in each copy |
+| `/boot/firmware/cmdline.txt`, `config.txt`, `/etc/fstab` | Single files by design |
+| `/etc/pam.d/lightdm`, `/etc/security/group.conf` | No drop-ins for PAM stacks / pam_group |
+
+### Finding what the system actually reads
+
+`make trace` boots the standalone rootfs, logs in, starts the desktop, the
+greeter and JupyterLab, and writes every file the system opened to
+`otsci/tests/artifacts/opened-files.txt`. Run it after a pi-gen update to see
+which config files are in use, and compare them with the table above.
+It can't cover the login screen beyond its keyboard: without a LightDM daemon,
+`pi-greeter` exits before it reads `/etc/lightdm/pi-greeter.conf` and its
+translations. The spec tests check those files statically.
+
+The spec test `test_nothing_british_in_config` doesn't need the trace. It
+scans every config file under `/etc`, `/home/*/.config` and `/boot/firmware`
+for upstream UK values (`en_GB`, `gb` keyboard, `pc105`, `Europe/London`,
+British dictionaries, the stock wallpaper), so a new upstream file that
+reintroduces one fails the build.
+
 ## How builds are cached
 
 - **Stages 0-4** are upstream Raspberry Pi OS Desktop. They are built once and

@@ -31,7 +31,8 @@ MASKED_UNITS = [
 
 
 class Guest:
-    def __init__(self, rootfs: Path, scratch: Path, first_boot: bool = True):
+    def __init__(self, rootfs: Path, scratch: Path, first_boot: bool = True,
+                 copy: bool = False):
         self.rootfs = rootfs.resolve()
         self.scratch = scratch.resolve()
         self.upper = self.scratch / "upper"
@@ -42,23 +43,42 @@ class Guest:
         # card's first boot runs the first-boot units (SSH host keys etc.).
         # The work rootfs still has the build's ID: emulate the exported image.
         self.first_boot = first_boot
+        # copy=True boots a reflink copy of the rootfs instead of an overlay, so
+        # file accesses happen on the real filesystem (visible to fanotify).
+        self.copy = copy
+        self.root = self.scratch / "root" if copy else self.rootfs
 
     # -- lifecycle -----------------------------------------------------------
-    def start(self, timeout: int = 240) -> str:
+    def prepare(self):
+        """Fresh scratch dir (and the rootfs copy in copy mode). start() calls
+        this if needed; call it first to keep the copy out of a file trace."""
         if self.scratch.exists():
             shutil.rmtree(self.scratch)
-        (self.upper / "etc/systemd/system").mkdir(parents=True)
+        self.scratch.mkdir(parents=True)
+        if self.copy:
+            subprocess.run(["cp", "-a", "--reflink=auto", str(self.rootfs), str(self.root)], check=True)
+            self.upper = self.root   # start()'s adjustments go straight into the copy
+        self.prepared = True
+
+    def start(self, timeout: int = 240) -> str:
+        if not getattr(self, "prepared", False):
+            self.prepare()
+        (self.upper / "etc/systemd/system").mkdir(parents=True, exist_ok=True)
         # The unexported rootfs has ROOTDEV/BOOTDEV placeholders in fstab
+        (self.upper / "etc/fstab").unlink(missing_ok=True)
         (self.upper / "etc/fstab").write_text("# emptied for boot test\n")
         for unit in MASKED_UNITS:
-            (self.upper / "etc/systemd/system" / unit).symlink_to("/dev/null")
+            link = self.upper / "etc/systemd/system" / unit
+            link.unlink(missing_ok=True)
+            link.symlink_to("/dev/null")
         if self.first_boot:
+            (self.upper / "etc/machine-id").unlink(missing_ok=True)
             (self.upper / "etc/machine-id").write_text("uninitialized\n")
 
+        layer = [] if self.copy else ["--overlay", f"{self.rootfs}:{self.upper}:/"]
         cmd = [
             "systemd-nspawn", "--quiet", "--boot",
-            "--directory", str(self.rootfs),
-            "--overlay", f"{self.rootfs}:{self.upper}:/",
+            "--directory", str(self.root), *layer,
             "--register=no", "--keep-unit", "--console=passive",
             "--timezone=off",            # use the image's own /etc/localtime
             "--resolv-conf=bind-host",   # network for nbgitpuller etc.
@@ -118,6 +138,8 @@ class Guest:
     def path(self, guest_path: str) -> Path:
         """Host path of a file in the guest (written files land in the upper dir)."""
         rel = guest_path.lstrip("/")
+        if self.copy:
+            return self.root / rel
         upper = self.upper / rel
         return upper if upper.exists() else self.rootfs / rel
 

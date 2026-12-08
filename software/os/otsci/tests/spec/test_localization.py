@@ -63,21 +63,41 @@ def test_labwc_keyboard(etc: Path, name: str):
 
 
 # Files that set environment or locale for sessions/services
-ENV_GLOBS = ["environment", "locale.conf", "default/*", "profile", "profile.d/*",
-             "xdg/*/environment", "lightdm/*.conf", "security/pam_env.conf"]
-BRITISH = re.compile(r"en_GB|XKB_DEFAULT_LAYOUT=gb\b|XKBLAYOUT=\"?gb\b|xkb_layout\s*=?\s*(gb|uk)\b")
+# Upstream defaults that must not survive anywhere a program reads its settings.
+# A trace of every file opened during boot, login, the desktop and JupyterLab
+# showed the config read at runtime lives in these trees, so scanning all of
+# them catches a new upstream file without anyone having to list it here.
+BRITISH = re.compile(
+    r"\ben_GB\b|\ben-GB\b|Europe/London|\bpc105\b|\bwbritish\b|british-english"
+    r"|sunrise\.jpg"
+    r"|XKB\w*LAYOUT\s*=\s*\"?gb\b|xkb_layout\s*=?\s*\"?(gb|uk)\b")
+CONFIG_TREES = ["etc", "home/*/.config", "boot/firmware"]
+COMMENT = re.compile(r"\s*(#|;|//|<!--|\*)")
+TRANSLATION = re.compile(r"\[en_GB\]\s*=")      # Name[en_GB]=... in .desktop files
+SKIP_DIRS = {"ssl", "ca-certificates", "ghostscript", "ImageMagick-7"}
 
 
-def test_nothing_british_in_env_files(etc: Path):
+def _config_files(rootfs: Path):
+    for tree in CONFIG_TREES:
+        for top in rootfs.glob(tree):
+            for path in top.rglob("*"):
+                if (path.is_symlink() or not path.is_file()
+                        or SKIP_DIRS & set(path.relative_to(rootfs).parts)
+                        or path.stat().st_size > 512 * 1024):
+                    continue
+                data = path.read_bytes()
+                if b"\0" not in data[:4096]:
+                    yield path, data.decode(errors="replace")
+
+
+def test_nothing_british_in_config(rootfs: Path):
     hits = []
-    for pattern in ENV_GLOBS:
-        for path in etc.glob(pattern):
-            if not path.is_file():
-                continue
-            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-                if not line.lstrip().startswith("#") and BRITISH.search(line):
-                    hits.append(f"{path.relative_to(etc.parent)}:{n}: {line.strip()}")
-    assert not hits, "British settings:\n" + "\n".join(hits)
+    for path, text in _config_files(rootfs):
+        for n, line in enumerate(text.splitlines(), 1):
+            if (BRITISH.search(line) and not COMMENT.match(line)
+                    and not TRANSLATION.search(line)):
+                hits.append(f"{path.relative_to(rootfs)}:{n}: {line.strip()[:120]}")
+    assert not hits, "British/stock settings:\n" + "\n".join(hits)
 
 
 def test_spelling_dictionaries(rootfs: Path):

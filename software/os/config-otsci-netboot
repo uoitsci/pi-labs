@@ -15,6 +15,7 @@ export PISERVER_NFS_PATH='/home/science/pi-gen/work/otsci-netboot/piserver/rootf
 FIRST_USER_NAME=science
 FIRST_USER_PASS=science
 DISABLE_FIRST_BOOT_USER_RENAME=1
+PASSWORDLESS_SUDO=1   # sudo without a password (stage2, so needs `make clean-base`)
 
 LOCALE_DEFAULT='en_CA.UTF-8'
 TIMEZONE_DEFAULT='America/Toronto'

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-FILES = Path(__file__).resolve().parents[2] / "00-customizations" / "files"
+FILES = Path(__file__).resolve().parents[2] / "01-desktop" / "files" / "usr" / "share" / "rpd-wallpaper"
 
 
 def configured(path: Path, key: str) -> str:
@@ -32,9 +32,9 @@ class TestWallpapers:
     def test_wallpaper_files_are_ours(self, rootfs: Path):
         wp = rootfs / "usr/share/rpd-wallpaper"
         assert (wp / "otsci-desktop.jpg").read_bytes() == \
-            (FILES / "desktop_1080x1920-ontariotech.jpg").read_bytes()
+            (FILES / "otsci-desktop.jpg").read_bytes()
         assert (wp / "otsci-login.jpg").read_bytes() == \
-            (FILES / "nologo_1080x1920-ontariotech_desktop.jpg").read_bytes()
+            (FILES / "otsci-login.jpg").read_bytes()
 
 
 class TestPanel:
