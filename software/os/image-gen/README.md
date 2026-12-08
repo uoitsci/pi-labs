@@ -63,7 +63,7 @@ stages' (`../otsci`, `../piserver`), which pi-gen still uses.
 ## Site settings
 
 Layer variables, set in the config files (defaults in the layers' headers;
-`rpi-image-gen layer --describe <layer>` lists them):
+`../rpi-image-gen/rpi-image-gen layer -S . --describe <layer>` lists them):
 
 | Variable | Where | Default |
 |---|---|---|
