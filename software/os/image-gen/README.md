@@ -208,15 +208,20 @@ on netboot. Neither initramfs has run yet. SD, USB and NVMe drivers and ext4 are
 built into the Pi 5 kernel, so the SD image's initramfs needs no modules for a
 USB root.
 
-**Not tested on hardware.** Neither image has booted on a Pi. To check on a Pi:
+**On hardware (2026-12-08): the SD image boots on a Pi 500** (8 GB, 32 GB
+card, monitor on HDMI 0). The dracut initramfs mounts the root by PARTUUID,
+the first boot grows it to fill the card (29 GB), each card gets its own
+machine ID, the bootloader update installs (current stable, boot order
+`0xf721`), Plymouth stays off, the login window shows, and JupyterLab starts
+at login with the labs pulled; 17 s to the desktop, no failed units.
+
+Still to check on a Pi:
 
 - netboot: the root mounts, `findmnt /` shows the overlay, and the
   NetworkManager in the running system keeps the interface the root is on
   (the initramfs's NetworkManager hands it over);
 - netboot: `/etc/resolv.conf` has the campus DNS servers after boot;
-- SD and USB: the dracut initramfs finds the root by PARTUUID, from both,
-  and the root fills the card or drive after the first boot;
-- Plymouth stays off (`plymouth.enable=0`; nspawn never starts it);
+- USB: the same image boots from a USB drive;
 - Chromium with a real lab notebook on a 2 GB Pi.
 
 ## Decisions
