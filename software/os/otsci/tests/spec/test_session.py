@@ -33,6 +33,10 @@ def test_firefox_policy(etc: Path):
     assert policies["DontCheckDefaultBrowser"] is True
     assert policies["OverrideFirstRunPage"] == ""
     assert policies["Preferences"]["browser.cache.disk.enable"]["Value"] is False
+    # Lab Pis have 2 GB: uBlock Origin alone was ~400 MB, the new-tab page ~115 MB
+    assert policies["ExtensionSettings"]["uBlock0@raymondhill.net"]["installation_mode"] == "blocked"
+    assert policies["NewTabPage"] is False
+    assert policies["Preferences"]["browser.newtab.preload"]["Value"] is False
 
 
 def test_cache_in_ram(etc: Path):

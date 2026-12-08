@@ -8,7 +8,7 @@
 NFS_SERVER="${PISERVER_NFS_SERVER:?set in config-otsci-netboot}"
 NFS_PATH="${PISERVER_NFS_PATH:?set in config-otsci-netboot}"
 
-# files/: NFSv4 initramfs hook, overlayroot config, Chromium cache flags,
+# files/: NFSv4 initramfs hook, overlayroot config, Chromium cache flags, zram swap,
 # cloud-init off (nothing for it to do; its state would be lost each boot),
 # pam_mount (SSHFS homes), per-boot SSH host key unit
 install_tree files

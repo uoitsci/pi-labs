@@ -22,10 +22,22 @@ from .test_desktop import HEADLESS, wait_for
 
 UID = 1000
 RUN = f"/run/user/{UID}"
+# Like a real lab notebook it names its kernel; without one JupyterLab asks
+# which to use and starts no kernel until someone answers.
 NOTEBOOK = {"cells": [{"cell_type": "markdown", "metadata": {}, "source": "saved before the cut"}],
-            "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+            "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3 (ipykernel)",
+                                        "language": "python"}},
+            "nbformat": 4, "nbformat_minor": 5}
 BEFORE = {"cells": [], "metadata": {"otsci": "last complete save"}, "nbformat": 4, "nbformat_minor": 5}
-WORKSPACE = {"data": {"otsci-marker": {"open": "power-cut.ipynb"}}, "metadata": {"id": "default"}}
+# JupyterLab's saved layout with power-cut.ipynb open: after the cut, the
+# autostarted JupyterLab must reopen it (and start its kernel) by itself.
+WORKSPACE = {"data": {
+    "layout-restorer:data": {"main": {"dock": {"type": "tab-area", "currentIndex": 0,
+                                               "widgets": ["notebook:power-cut.ipynb"]},
+                                      "current": "notebook:power-cut.ipynb"}},
+    "notebook:power-cut.ipynb": {"data": {"path": "power-cut.ipynb", "factory": "Notebook"}},
+    "otsci-marker": {"open": "power-cut.ipynb"}},
+    "metadata": {"id": "default"}}
 
 DIRTY_HOME = r"""
 for d in ~/.mozilla/firefox ~/.config/mozilla/firefox; do
@@ -82,6 +94,10 @@ def api(g, server, method, path, body=None):
     return json.loads(res.stdout) if res.stdout.strip() else None
 
 
+def notebook_sessions(g, server):
+    return [x for x in api(g, server, "GET", "/api/sessions") if x["path"] == "power-cut.ipynb"]
+
+
 def firefox_pid(g, user):
     return g.processes(user).get("firefox") or g.processes(user).get("firefox-bin")
 
@@ -98,18 +114,27 @@ def cut(request, user):
         g.run(f"loginctl enable-linger {user}", check=True)
         g.run(f"cd ~ && {DIRTY_HOME}", user=user, check=True)
 
-        # --- the session before the cut
+        # --- an earlier session left a notebook open (saved layout on the home)
+        g.run("cd ~ && setsid -f jupyter-lab --no-browser --port=8866 "
+              "--IdentityProvider.token=seed > /tmp/seed.log 2>&1", user=user)
+        seed = (8866, "seed")
+        assert wait_for(lambda: g.run("curl -sf -H 'Authorization: token seed' "
+                                      "http://127.0.0.1:8866/api/status").returncode == 0, 120)
+        api(g, seed, "PUT", "/api/contents/power-cut.ipynb",
+            {"type": "notebook", "format": "json", "content": NOTEBOOK})
+        api(g, seed, "PUT", "/lab/api/workspaces/default", WORKSPACE)
+        g.run(f"pkill -u {user} -f 'port=8866'; sleep 2")
+
+        # --- the session before the cut: JupyterLab reopens that notebook
         start_session(g, user)
         server = wait_for(lambda: jupyter_server(g), timeout=180)
         assert server, "autostarted JupyterLab not responding before the cut:\n" + \
             g.run("cat /tmp/labwc-session.log", user=user).stdout[-2000:]
-        api(g, server, "PUT", "/api/contents/power-cut.ipynb",
-            {"type": "notebook", "format": "json", "content": NOTEBOOK})
-        api(g, server, "PUT", "/lab/api/workspaces/default", WORKSPACE)
         g.run(f"cd ~ && setsid -f python3 -c '{MID_SAVE}' > /tmp/mid-save.log 2>&1", user=user)
         assert wait_for(lambda: g.run("test -e /tmp/mid-save-started").returncode == 0, 60), \
             g.run("cat /tmp/mid-save.log").stdout
-        before = {"firefox_started": bool(wait_for(lambda: firefox_pid(g, user), 90))}
+        before = {"firefox_started": bool(wait_for(lambda: firefox_pid(g, user), 90)),
+                  "notebook_open": bool(wait_for(lambda: notebook_sessions(g, server), 120))}
 
         # --- the cut, then the student plugs back in and logs in
         g.crash()
@@ -156,6 +181,14 @@ def test_workspace_survives(cut, user):
     assert ws["data"].get("otsci-marker") == {"open": "power-cut.ipynb"}
     files = cut.run("ls ~/.jupyter/lab/workspaces", user=user).stdout
     assert "default" in files
+
+
+def test_layout_restored_after_cut(cut):
+    """The notebook open before the cut is open again: Firefox restored the
+    saved layout and JupyterLab started a kernel session for it."""
+    assert cut.before["notebook_open"], "notebook was not open before the cut"
+    sessions = wait_for(lambda: notebook_sessions(cut, cut.server), timeout=120)
+    assert sessions, api(cut, cut.server, "GET", "/api/sessions")
 
 
 def test_firefox_starts_with_profile_in_ram(cut, user):

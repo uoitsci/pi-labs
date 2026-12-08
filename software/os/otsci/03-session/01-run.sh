@@ -5,7 +5,9 @@
 # lives in RAM (/run/user/<uid>):
 #   - browser profiles: files/usr/bin/firefox, files/etc/chromium.d
 #   - caches: XDG_CACHE_HOME below
-#   - first-run prompts on the fresh Firefox profile: files/etc/firefox/policies
+#   - Firefox policy (files/etc/firefox/policies): no first-run prompts on the
+#     fresh profile; uBlock Origin blocked (~400 MB, and it rebuilt its filter
+#     lists every login); no new-tab page (~115 MB process). Lab Pis have 2 GB.
 #   - room for all that: files/etc/systemd/logind.conf.d
 #   - why the Pi powered off, in the journal: otsci-power-reason.service
 . "${OS_DIR}/lib/conf.sh"
