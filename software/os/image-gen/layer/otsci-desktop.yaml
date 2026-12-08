@@ -3,7 +3,7 @@
 # X-Env-Layer-Category: otsci
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Desc: Raspberry Pi desktop (Wayland/labwc core only: no office,
-#  media, graphics or camera bundles), Firefox and Chromium, Ontario Tech
+#  media, graphics or camera bundles), Chromium, Ontario Tech
 #  branding, US keyboard in the session and greeter. Runs ../otsci/01-desktop.
 # X-Env-Layer-Requires: otsci-system
 # METAEND
@@ -17,8 +17,6 @@ mmdebstrap:
     - fonts-liberation2
     - rpd-wallpaper
     - gui-screenshot          # Print key (labwc rc.xml); pulls grim, slurp
-    - firefox
-    - rpi-firefox-mods
     - chromium
     - rpi-chromium-mods
   customize-hooks:

@@ -69,7 +69,17 @@ class TestGreeter:
         assert image1.exists() or image2.exists(), "Default user image not found"
 
 
-def test_firefox_default_browser(etc: Path):
-    """x-www-browser (what desktop apps fall back to) is Firefox."""
+def test_default_browser(etc: Path, rootfs: Path):
+    """x-www-browser (and, where we set it system-wide, the http handler) is
+    the browser the image ships: Firefox (pi-gen) or Chromium (rpi-image-gen)."""
     link = etc / "alternatives" / "x-www-browser"
-    assert link.is_symlink() and str(link.readlink()) == "/usr/bin/firefox", link
+    assert link.is_symlink(), link
+    target = str(link.readlink())
+    assert target in ("/usr/bin/firefox", "/usr/bin/chromium"), target
+    assert (rootfs / target.lstrip("/")).exists(), f"{target} not installed"
+    mimeapps = etc / "xdg" / "mimeapps.list"
+    if mimeapps.exists():
+        desktop = Path(target).name + ".desktop"
+        assert (rootfs / "usr/share/applications" / desktop).exists(), desktop
+        for key in ("text/html", "x-scheme-handler/http", "x-scheme-handler/https"):
+            assert f"{key}={desktop}" in mimeapps.read_text().splitlines(), key

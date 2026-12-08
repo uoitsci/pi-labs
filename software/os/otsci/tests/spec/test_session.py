@@ -7,13 +7,22 @@ boot/test_power_cut.py.
 import json
 from pathlib import Path
 
+import pytest
+
+
+@pytest.fixture
+def firefox(rootfs: Path):
+    """Firefox-only checks: the rpi-image-gen build ships Chromium alone."""
+    if not (rootfs / "usr/lib/firefox").exists():
+        pytest.skip("Firefox not installed")
+
 
 def _diversions(rootfs: Path) -> dict[str, str]:
     lines = (rootfs / "var/lib/dpkg/diversions").read_text().splitlines()
     return {lines[i]: lines[i + 1] for i in range(0, len(lines) - 2, 3)}
 
 
-def test_firefox_launcher_diverted_and_wrapped(rootfs: Path):
+def test_firefox_launcher_diverted_and_wrapped(rootfs: Path, firefox):
     assert _diversions(rootfs).get("/usr/bin/firefox") == "/usr/bin/firefox.real"
     assert (rootfs / "usr/bin/firefox.real").is_symlink()
     wrapper = rootfs / "usr/bin/firefox"
@@ -28,7 +37,7 @@ def test_chromium_profile_in_ram(etc: Path):
     assert "--user-data-dir=$XDG_RUNTIME_DIR/chromium" in text
 
 
-def test_firefox_policy(etc: Path):
+def test_firefox_policy(etc: Path, firefox):
     policies = json.loads((etc / "firefox/policies/policies.json").read_text())["policies"]
     assert policies["DontCheckDefaultBrowser"] is True
     assert policies["OverrideFirstRunPage"] == ""

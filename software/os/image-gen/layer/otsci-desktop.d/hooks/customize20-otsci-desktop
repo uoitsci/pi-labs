@@ -4,14 +4,14 @@
 set -eu
 "${LAYER_DIR}/../lib/run-pigen-stage.sh" "$1" "${LAYER_DIR}/../../otsci/01-desktop"
 
-# Firefox as the default browser for everyone, LDAP users included
+# Chromium (the only browser) as the default for everyone, LDAP users included
 # (raspi-config's do_browser only sets it for the users that exist at build time)
-chroot "$1" update-alternatives --set x-www-browser /usr/bin/firefox
+chroot "$1" update-alternatives --set x-www-browser /usr/bin/chromium
 cat > "$1/etc/xdg/mimeapps.list" <<'EOF'
 [Default Applications]
-text/html=firefox.desktop
-x-scheme-handler/http=firefox.desktop
-x-scheme-handler/https=firefox.desktop
+text/html=chromium.desktop
+x-scheme-handler/http=chromium.desktop
+x-scheme-handler/https=chromium.desktop
 EOF
 
 # Graphical login without autologin (raspi-config do_boot_behaviour B3)

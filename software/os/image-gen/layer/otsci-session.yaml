@@ -3,7 +3,8 @@
 # X-Env-Layer-Category: otsci
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Desc: Make a power cut mid-session cheap: browser profiles and
-#  caches in RAM, Firefox policy, room for them in /run/user, the PMIC
-#  power-off reason in the journal. Runs ../otsci/03-session.
+#  caches in RAM, room for them in /run/user, the PMIC
+#  power-off reason in the journal. ../otsci/03-session without its Firefox
+#  parts (Chromium is the only browser here).
 # X-Env-Layer-Requires: otsci-jupyter
 # METAEND

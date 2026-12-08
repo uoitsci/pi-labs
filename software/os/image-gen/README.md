@@ -37,7 +37,7 @@ config/otsci-common.yaml    Pi 5, Canadian English, base layers + ours
 config/otsci-sd.yaml        + local science user, SD/USB disk image
 config/otsci-netboot.yaml   + otsci-netboot layer, NFS server/path
 layer/otsci-system.yaml     packages the labs need; boot settings as fragments
-layer/otsci-desktop.yaml    Wayland desktop core, Firefox, Chromium
+layer/otsci-desktop.yaml    Wayland desktop core, Chromium
 layer/otsci-jupyter.yaml    JupyterLab etc. (pip)
 layer/otsci-session.yaml    power-cut hardening
 layer/otsci-netboot.yaml    NFS root, overlayroot, LDAP, SSHFS homes
@@ -62,7 +62,7 @@ shipping files to edit.
   cloud-init, CUPS, Geany, Lynx, rpi-connect, office/media/graphics/camera
   bundles: there is nothing to remove afterwards.
 - **Desktop.** `rpd-wayland-core` (labwc, panel, file manager, greeter,
-  terminal) with the Raspberry Pi theme, Firefox and Chromium.
+  terminal) with the Raspberry Pi theme and Chromium.
 - **Boot settings** are fragments, not edits:
   `layer/otsci-system.d/for/linux-base/cmdline.d/50-otsci` (`-quiet -splash`,
   HDMI mode), `.../config.txt.d/50-otsci` (I2C, no rainbow splash),
@@ -75,8 +75,14 @@ shipping files to edit.
   command line and packs the root filesystem into a tarball for the server.
   The NFS path defaults to `/srv/otsci/netboot` (`config/otsci-netboot.yaml`);
   the server's `/etc/exports` must match.
+- **Chromium is the only browser** (pi-gen ships Firefox too, and makes it
+  the default): better coverage of current web standards. Its profile and
+  cache live in RAM like Firefox's did (`otsci-session`, which uses
+  `../otsci/03-session`'s files without the Firefox wrapper and policy). The
+  boot test's session (desktop, JupyterLab, Chromium) measured 573 MB PSS in
+  nspawn, against ~1.1 GB with Firefox.
 - **Default browser** is set system-wide (`x-www-browser`,
-  `/etc/xdg/mimeapps.list`), so LDAP users get Firefox too; raspi-config only
+  `/etc/xdg/mimeapps.list`), so LDAP users get it too; raspi-config only
   set it for users that existed at build time.
 - **SSH host keys** per boot come from rpi-image-gen's `openssh-server` layer,
   not our own unit.
@@ -114,9 +120,7 @@ inspecting the initramfs (NFS mount and overlayroot present) and
 
 Simplifications the spike suggests, not made yet:
 
-1. **One browser.** Firefox and Chromium are both installed; dropping Chromium
-   saves about 380 MB of disk (Firefox takes about 295 MB) and one browser to
-   keep configured. RAM use per browser was not measured.
+1. ~~**One browser.**~~ Done: Chromium only.
 2. **dracut instead of initramfs-tools + overlayroot.** dracut mounts NFSv4
    natively and `systemd.volatile=overlay` gives the same throw-away root
    writes, which would replace overlayroot and our `zz-nfs4` initramfs hook.

@@ -2,10 +2,10 @@
 
 Students' Pis switch themselves off when a circuit shorts, and they rarely
 log out. Before the cut, the session is running (desktop, autostarted
-JupyterLab, Firefox), a notebook has been saved, a workspace stored, and a
+JupyterLab, the browser), a notebook has been saved, a workspace stored, and a
 real jupyter_server save is half-way through writing a notebook. The home
-starts "dirty" like a real student's: a legacy Firefox profile with a lock
-from another Pi, a real ~/.cache, a stale Jupyter runtime file.
+starts "dirty" like a real student's: legacy Firefox and Chromium profiles
+with locks from another Pi, a real ~/.cache, a stale Jupyter runtime file.
 
 What can't be tested here: the layout JupyterLab shows in the browser (no
 browser automation; the test checks the workspace survives on the server),
@@ -45,6 +45,7 @@ for d in ~/.mozilla/firefox ~/.config/mozilla/firefox; do
     printf '[Profile0]\nName=default\nIsRelative=1\nPath=old.default\nDefault=1\n' > $d/profiles.ini
     ln -sfn 10.9.9.9:+4242 $d/old.default/lock          # left by a Pi that lost power
 done
+mkdir -p ~/.config/chromium && ln -sfn otsci-other-4242 ~/.config/chromium/SingletonLock
 mkdir -p ~/.cache/otsci-old && echo keep > ~/.cache/otsci-old/file
 mkdir -p ~/.local/share/jupyter/runtime
 echo '{"pid": 4242, "port": 8888, "url": "http://localhost:8888/", "root_dir": "'$HOME'", "token": "stale"}' \
@@ -98,12 +99,8 @@ def notebook_sessions(g, server):
     return [x for x in api(g, server, "GET", "/api/sessions") if x["path"] == "power-cut.ipynb"]
 
 
-def firefox_pid(g, user):
-    return g.processes(user).get("firefox") or g.processes(user).get("firefox-bin")
-
-
 @pytest.fixture(scope="module")
-def cut(request, user):
+def cut(request, user, browser):
     rootfs = request.config.getoption("--boot-rootfs")
     if not rootfs:
         pytest.skip("no --boot-rootfs given")
@@ -133,7 +130,7 @@ def cut(request, user):
         g.run(f"cd ~ && setsid -f python3 -c '{MID_SAVE}' > /tmp/mid-save.log 2>&1", user=user)
         assert wait_for(lambda: g.run("test -e /tmp/mid-save-started").returncode == 0, 60), \
             g.run("cat /tmp/mid-save.log").stdout
-        before = {"firefox_started": bool(wait_for(lambda: firefox_pid(g, user), 90)),
+        before = {"browser_started": bool(wait_for(lambda: browser.pid(g, user), 90)),
                   "notebook_open": bool(wait_for(lambda: notebook_sessions(g, server), 120))}
 
         # --- the cut, then the student plugs back in and logs in
@@ -150,7 +147,7 @@ def cut(request, user):
 
 
 def test_session_ran_before_cut(cut):
-    assert cut.before["firefox_started"], "JupyterLab did not open Firefox before the cut"
+    assert cut.before["browser_started"], "JupyterLab did not open the browser before the cut"
 
 
 def test_boots_cleanly_after_cut(cut):
@@ -184,29 +181,34 @@ def test_workspace_survives(cut, user):
 
 
 def test_layout_restored_after_cut(cut):
-    """The notebook open before the cut is open again: Firefox restored the
+    """The notebook open before the cut is open again: the browser restored the
     saved layout and JupyterLab started a kernel session for it."""
     assert cut.before["notebook_open"], "notebook was not open before the cut"
     sessions = wait_for(lambda: notebook_sessions(cut, cut.server), timeout=120)
     assert sessions, api(cut, cut.server, "GET", "/api/sessions")
 
 
-def test_firefox_starts_with_profile_in_ram(cut, user):
-    pid = wait_for(lambda: firefox_pid(cut, user), 90)
-    assert pid, "Firefox did not start after the cut (stale profile lock?)"
+def test_browser_starts_with_profile_in_ram(cut, user, browser):
+    pid = wait_for(lambda: browser.pid(cut, user), 90)
+    assert pid, f"{browser.name} did not start after the cut (stale profile lock?)"
     cmdline = cut.run(f"tr '\\0' ' ' < /proc/{pid}/cmdline").stdout
-    assert f"--profile {RUN}/firefox" in cmdline, cmdline
+    assert browser.profile_arg(RUN) in cmdline, cmdline
 
 
-def test_firefox_creates_no_profile_on_home(cut, user):
-    out = cut.run("find ~/.mozilla ~/.config/mozilla -name prefs.js 2>/dev/null", user=user).stdout
+def test_browser_creates_no_profile_on_home(cut, user, browser):
+    out = cut.run(f"find {browser.home_profile_find} 2>/dev/null", user=user).stdout
     assert not out.strip(), f"profile written to the server home:\n{out}"
 
 
-def test_cache_in_ram_and_old_cache_untouched(cut, user):
-    pid = firefox_pid(cut, user)
+def test_cache_in_ram_and_old_cache_untouched(cut, user, browser):
+    # The session's environment, as the autostarted JupyterLab got it (Chromium
+    # overwrites its own /proc environ with process titles)
+    pid = cut.processes(user)["jupyter-lab"]
     env = cut.run(f"tr '\\0' '\\n' < /proc/{pid}/environ").stdout.splitlines()
     assert f"XDG_CACHE_HOME={RUN}/cache" in env
+    assert browser.pid(cut, user), f"{browser.name} not running"
+    assert cut.run(f"test -e {browser.home_cache}", user=user).returncode != 0, \
+        f"{browser.name} cache written to the server home"
     assert cut.run("cat ~/.cache/otsci-old/file", user=user).stdout.strip() == "keep"
 
 
