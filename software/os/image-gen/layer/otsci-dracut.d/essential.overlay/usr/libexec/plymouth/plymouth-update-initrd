@@ -1,0 +1,12 @@
+#!/bin/sh
+# Rebuild the initramfs with dracut after a Plymouth theme change. Replaces
+# (dpkg-divert) Debian's, which calls initramfs-tools' update-initramfs.
+# OTU Science image, otsci-dracut layer.
+set -e
+
+# From a package's maintainer script: leave it to dracut's update-initramfs
+# trigger, as dracut's own postinst does, so it builds once at the end
+if [ -n "${DPKG_MAINTSCRIPT_PACKAGE:-}" ] && dpkg-trigger --no-await update-initramfs; then
+    exit 0
+fi
+exec dracut --force --regenerate-all

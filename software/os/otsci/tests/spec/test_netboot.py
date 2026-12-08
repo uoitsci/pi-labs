@@ -33,10 +33,7 @@ def test_nfs_root_path(rootfs: Path):
         # dracut (rpi-image-gen): mounts it read-only, rootovl adds the overlay
         assert "rootovl" in words, cmdline
         assert "rw" not in words, "dracut mounts the shared NFS root ro"
-        conf = " ".join(p.read_text() for p in (rootfs / "etc/dracut.conf.d").glob("*.conf"))
-        for module in ("nfs", "network-manager", "overlay-root"):
-            assert f" {module} " in conf, f"dracut module {module} not added"
-        assert not (rootfs / "usr/sbin/update-initramfs").exists(), "initramfs-tools still installed"
+        # its modules: test_initramfs.py
     else:
         # initramfs-tools + overlayroot (pi-gen)
         assert roots == ["root=/dev/nfs"], cmdline

@@ -7,7 +7,7 @@
 #  the server, which exports it read-only and serves its /boot/firmware over
 #  TFTP.
 # X-Env-Layer-Version: 1.0.0
-# X-Env-Layer-Requires: image-base
+# X-Env-Layer-Requires: image-base,otsci-dracut
 # X-Env-Layer-Provides: image
 #
 # X-Env-VarPrefix: image
@@ -26,3 +26,8 @@
 # X-Env-Var-nfs_path-Valid: string
 # X-Env-Var-nfs_path-Set: y
 # METAEND
+---
+mmdebstrap:
+  packages:
+    # dracut's nfs module (otsci-dracut installs dracut itself)
+    - dracut-network
