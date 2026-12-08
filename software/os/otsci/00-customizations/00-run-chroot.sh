@@ -121,6 +121,20 @@ readlink -f /usr/share/dict/words | grep -q canadian-english
 sed -i 's|<numlock>off</numlock>|<numlock>on</numlock>|' /etc/xdg/labwc/rc.xml
 grep -q '<numlock>on</numlock>' /etc/xdg/labwc/rc.xml
 
+# Ontario Tech wallpaper on the desktop (all monitors) and the login screen
+sed -i 's|^wallpaper=.*|wallpaper=/usr/share/rpd-wallpaper/otsci-desktop.jpg|' \
+    /etc/xdg/pcmanfm/default/desktop-items-*.conf
+sed -i 's|^wallpaper=.*|wallpaper=/usr/share/rpd-wallpaper/otsci-login.jpg|' /etc/lightdm/pi-greeter.conf
+grep -q 'otsci-desktop.jpg' /etc/xdg/pcmanfm/default/desktop-items-0.conf
+
+# Taskbar: no software-updater widget (it asks lab users for an admin password
+# at every login, and updates come from rebuilding the image), 12-hour clock
+PANEL_INI=/etc/xdg/wf-panel-pi/wf-panel-pi.ini
+sed -i '/^widgets_right=/ s/ updater / /' "$PANEL_INI"
+if grep -q '^widgets_right=.*\bupdater\b' "$PANEL_INI"; then echo "updater still in panel" >&2; exit 1; fi
+# Plugin defaults are read from a section named after the plugin
+printf '\n[clock]\ntime_format=%%-I:%%M %%p\n' >> "$PANEL_INI"
+
 # Required for LGPIO to function properly (https://github.com/joan2937/lg/issues/12)
 # Set in both bash.bashrc (interactive shells) and /etc/environment (PAM sessions including Jupyter kernels)
 echo "export LG_WD=/tmp" >> /etc/bash.bashrc

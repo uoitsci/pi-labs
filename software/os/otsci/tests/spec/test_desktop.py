@@ -2,25 +2,55 @@
 from pathlib import Path
 
 
+FILES = Path(__file__).resolve().parents[2] / "00-customizations" / "files"
+
+
+def configured(path: Path, key: str) -> str:
+    for line in path.read_text().splitlines():
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1].strip()
+    raise AssertionError(f"{key} not set in {path}")
+
+
 class TestWallpapers:
-    """Verify desktop wallpapers are installed."""
+    """The desktop and login screen are configured to show the Ontario Tech images.
 
-    def test_rpisystem_wallpaper_exists(self, rootfs: Path):
-        """RPiSystem.png wallpaper should exist."""
-        wallpaper = rootfs / "usr" / "share" / "rpd-wallpaper" / "RPiSystem.png"
-        assert wallpaper.exists(), "RPiSystem.png wallpaper not found"
+    (Checking that files exist isn't enough: Trixie changed the default
+    wallpaper name, so overwritten stock files were silently never shown.)
+    """
 
-    def test_rpisystem_wallpaper_replaced(self, rootfs: Path):
-        """RPiSystem.png wallpaper should be Ontario Tech branded (not default small image)."""
-        wallpaper = rootfs / "usr" / "share" / "rpd-wallpaper" / "RPiSystem.png"
-        # Ontario Tech image is ~300KB+, default is smaller
-        size = wallpaper.stat().st_size
-        assert size > 100000, f"Wallpaper seems too small ({size} bytes), may not be replaced"
+    def test_desktop_wallpaper_configured(self, rootfs: Path):
+        configs = sorted((rootfs / "etc/xdg/pcmanfm/default").glob("desktop-items-*.conf"))
+        assert configs
+        for conf in configs:
+            assert configured(conf, "wallpaper") == "/usr/share/rpd-wallpaper/otsci-desktop.jpg", conf.name
 
-    def test_fisherman_wallpaper_exists(self, rootfs: Path):
-        """fisherman.jpg wallpaper should exist."""
-        wallpaper = rootfs / "usr" / "share" / "rpd-wallpaper" / "fisherman.jpg"
-        assert wallpaper.exists(), "fisherman.jpg wallpaper not found"
+    def test_login_wallpaper_configured(self, etc: Path):
+        assert configured(etc / "lightdm/pi-greeter.conf", "wallpaper") == \
+            "/usr/share/rpd-wallpaper/otsci-login.jpg"
+
+    def test_wallpaper_files_are_ours(self, rootfs: Path):
+        wp = rootfs / "usr/share/rpd-wallpaper"
+        assert (wp / "otsci-desktop.jpg").read_bytes() == \
+            (FILES / "desktop_1080x1920-ontariotech.jpg").read_bytes()
+        assert (wp / "otsci-login.jpg").read_bytes() == \
+            (FILES / "nologo_1080x1920-ontariotech_desktop.jpg").read_bytes()
+
+
+class TestPanel:
+    def test_no_updater_widget(self, etc: Path):
+        """The updater asks lab users for an admin password at every login."""
+        widgets = configured(etc / "xdg/wf-panel-pi/wf-panel-pi.ini", "widgets_right").split()
+        assert "updater" not in widgets, widgets
+        assert "clock" in widgets, widgets
+
+    def test_clock_12_hour(self, etc: Path):
+        """System defaults for a plugin live in a section named after it
+        ([clock] time_format); `clock_time_format` only works in user files."""
+        import configparser
+        ini = configparser.ConfigParser(interpolation=None, strict=False)
+        ini.read(etc / "xdg/wf-panel-pi/wf-panel-pi.ini")
+        assert ini.get("clock", "time_format", fallback=None) == "%-I:%M %p"
 
 
 class TestGreeter:

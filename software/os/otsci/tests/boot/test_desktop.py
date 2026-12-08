@@ -49,6 +49,12 @@ def test_session_environment(desktop, guest):
     assert env.get("XKB_DEFAULT_MODEL") == "pc104", env.get("XKB_DEFAULT_MODEL")
 
 
+def test_no_admin_prompt_at_login(desktop, guest):
+    """Nothing in the session should ask PackageKit (and so polkit) for updates."""
+    since = guest.run("systemctl show packagekit.service -p ActiveEnterTimestampMonotonic --value").stdout.strip()
+    assert since in ("", "0"), "packagekit was activated during the desktop session"
+
+
 def test_screenshot(desktop, guest, user, artifacts):
     # Not /tmp: that's a tmpfs in the guest, invisible from the host
     res = guest.run(f"WAYLAND_DISPLAY=wayland-0 grim /home/{user}/desktop.png", user=user)
