@@ -1,0 +1,70 @@
+"""The labwc desktop session starts and runs with Canadian settings.
+
+Starts the real session command (labwc-pi, as LightDM would) on wlroots'
+headless backend, then checks the panel and desktop came up, what
+environment they run with, and saves a screenshot to the artifacts dir.
+Also starts the login greeter's labwc config to check its keyboard layout.
+"""
+import shutil
+import time
+
+import pytest
+
+HEADLESS = ("WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 "
+            "WLR_HEADLESS_OUTPUTS=1")
+
+
+def wait_for(fn, timeout=30, step=1):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        value = fn()
+        if value:
+            return value
+        time.sleep(step)
+    return fn()
+
+
+@pytest.fixture(scope="module")
+def desktop(guest, user):
+    guest.run(f"{HEADLESS} setsid -f dbus-run-session -- /usr/bin/labwc-pi "
+              f"> /tmp/labwc-session.log 2>&1", user=user)
+    procs = wait_for(lambda: (p := guest.processes(user)) and
+                     {"wf-panel-pi", "pcmanfm-pi"} <= p.keys() and p, timeout=45)
+    time.sleep(5)  # let the panel and wallpaper draw
+    yield procs or guest.processes(user)
+    guest.run(f"pkill -u {user} labwc", check=False)
+
+
+def test_session_components_running(desktop, guest, user):
+    missing = {"labwc", "wf-panel-pi", "pcmanfm-pi"} - desktop.keys()
+    log = guest.run("cat /tmp/labwc-session.log", user=user).stdout[-3000:]
+    assert not missing, f"not running: {missing}\nsession log:\n{log}"
+
+
+def test_session_environment(desktop, guest):
+    """The panel inherits the session env: locale and keyboard must be Canadian/US."""
+    env = guest.environ(desktop["wf-panel-pi"])
+    assert env.get("LANG") == "en_CA.UTF-8", env.get("LANG")
+    assert env.get("XKB_DEFAULT_LAYOUT") == "us", env.get("XKB_DEFAULT_LAYOUT")
+    assert env.get("XKB_DEFAULT_MODEL") == "pc104", env.get("XKB_DEFAULT_MODEL")
+
+
+def test_screenshot(desktop, guest, user, artifacts):
+    # Not /tmp: that's a tmpfs in the guest, invisible from the host
+    res = guest.run(f"WAYLAND_DISPLAY=wayland-0 grim /home/{user}/desktop.png", user=user)
+    assert res.returncode == 0, res.stderr
+    shutil.copy(guest.path(f"/home/{user}/desktop.png"), artifacts / "desktop.png")
+
+
+def test_greeter_keyboard(guest):
+    """The login screen's labwc gets its own environment file: must not be gb."""
+    guest.run(f"{HEADLESS} XDG_RUNTIME_DIR=/tmp/greeter-rt setsid -f sh -c "
+              "'mkdir -p -m 700 /tmp/greeter-rt; "
+              "exec labwc -C /etc/xdg/labwc-greeter -s \"sleep 120\"' "
+              "> /tmp/greeter.log 2>&1")
+    pid = wait_for(lambda: guest.run("pgrep -x -f 'sleep 120'").stdout.split(), timeout=20)
+    assert pid, guest.run("cat /tmp/greeter.log").stdout
+    env = guest.environ(int(pid[0]))
+    guest.run("pkill -f 'labwc -C /etc/xdg/labwc-greeter'", check=False)
+    assert env.get("XKB_DEFAULT_LAYOUT") == "us", f"greeter layout {env.get('XKB_DEFAULT_LAYOUT')!r}"
+    assert env.get("XKB_DEFAULT_MODEL") == "pc104", f"greeter model {env.get('XKB_DEFAULT_MODEL')!r}"

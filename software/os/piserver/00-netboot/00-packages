@@ -1,1 +1,6 @@
 nfs-common
+overlayroot
+libnss-ldapd
+libpam-ldapd
+sshfs
+libpam-mount

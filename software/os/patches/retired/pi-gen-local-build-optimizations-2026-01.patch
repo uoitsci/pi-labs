@@ -1,0 +1,101 @@
+diff --git a/build.sh b/build.sh
+index 8e7215a..3e18ea8 100755
+--- a/build.sh
++++ b/build.sh
+@@ -21,7 +21,7 @@ EOF
+ 			PACKAGES="$(sed -f "${SCRIPT_DIR}/remove-comments.sed" < "${i}-packages-nr")"
+ 			if [ -n "$PACKAGES" ]; then
+ 				on_chroot << EOF
+-apt-get -o Acquire::Retries=3 install --no-install-recommends -y $PACKAGES
++eatmydata apt-get -o Acquire::Retries=3 install --no-install-recommends -y $PACKAGES
+ EOF
+ 			fi
+ 			log "End ${SUB_STAGE_DIR}/${i}-packages-nr"
+@@ -31,7 +31,7 @@ EOF
+ 			PACKAGES="$(sed -f "${SCRIPT_DIR}/remove-comments.sed" < "${i}-packages")"
+ 			if [ -n "$PACKAGES" ]; then
+ 				on_chroot << EOF
+-apt-get -o Acquire::Retries=3 install -y $PACKAGES
++eatmydata apt-get -o Acquire::Retries=3 install -y $PACKAGES
+ EOF
+ 			fi
+ 			log "End ${SUB_STAGE_DIR}/${i}-packages"
+diff --git a/export-image/02-set-sources/01-run.sh b/export-image/02-set-sources/01-run.sh
+index d93efdf..3882585 100755
+--- a/export-image/02-set-sources/01-run.sh
++++ b/export-image/02-set-sources/01-run.sh
+@@ -1,10 +1,11 @@
+ #!/bin/bash -e
+ 
+ rm -f "${ROOTFS_DIR}/etc/apt/apt.conf.d/51cache"
++rm -f "${ROOTFS_DIR}/etc/apt/apt.conf.d/99-build-optimizations"
+ rm -f "${ROOTFS_DIR}/etc/apt/sources.list.d/00-temp.list"
+ find "${ROOTFS_DIR}/var/lib/apt/lists/" -type f -delete
+ on_chroot << EOF
+ apt-get update
+-apt-get -y dist-upgrade --auto-remove --purge
++eatmydata apt-get -y dist-upgrade --auto-remove --purge
+ apt-get clean
+ EOF
+diff --git a/scripts/common b/scripts/common
+index 5056771..fd66614 100644
+--- a/scripts/common
++++ b/scripts/common
+@@ -13,7 +13,7 @@ bootstrap(){
+ 	BOOTSTRAP_ARGS+=(--components "main,contrib,non-free")
+ 	BOOTSTRAP_ARGS+=(--keyring "${STAGE_DIR}/files/raspberrypi.gpg")
+ 	BOOTSTRAP_ARGS+=(--exclude=info,ifupdown)
+-	BOOTSTRAP_ARGS+=(--include=ca-certificates)
++	BOOTSTRAP_ARGS+=(--include=ca-certificates,eatmydata)
+ 	BOOTSTRAP_ARGS+=("$@")
+ 	printf -v BOOTSTRAP_STR '%q ' "${BOOTSTRAP_ARGS[@]}"
+ 
+@@ -36,7 +36,10 @@ copy_previous(){
+ 		false
+ 	fi
+ 	mkdir -p "${ROOTFS_DIR}"
+-	rsync -aHAXx --exclude var/cache/apt/archives "${PREV_ROOTFS_DIR}/" "${ROOTFS_DIR}/"
++	# Use reflinks for near-instant copy-on-write (requires XFS/Btrfs with reflink support)
++	cp -a --reflink=auto "${PREV_ROOTFS_DIR}/." "${ROOTFS_DIR}/"
++	# Clean apt cache (was excluded by rsync)
++	rm -f "${ROOTFS_DIR}/var/cache/apt/archives"/*.deb
+ }
+ export -f copy_previous
+ 
+diff --git a/stage0/00-configure-apt/00-run.sh b/stage0/00-configure-apt/00-run.sh
+index 8e47893..482355d 100755
+--- a/stage0/00-configure-apt/00-run.sh
++++ b/stage0/00-configure-apt/00-run.sh
+@@ -20,6 +20,9 @@ else
+ 	rm -f "${ROOTFS_DIR}/etc/apt/sources.list.d/00-temp.list"
+ fi
+ 
++# Build-time APT optimizations (removed during export)
++install -m 644 files/99-build-optimizations "${ROOTFS_DIR}/etc/apt/apt.conf.d/"
++
+ install -m 644 files/raspberrypi-archive-keyring.pgp "${ROOTFS_DIR}/usr/share/keyrings/"
+ on_chroot <<- \EOF
+ 	ARCH="$(dpkg --print-architecture)"
+@@ -29,5 +32,5 @@ on_chroot <<- \EOF
+ 		dpkg --add-architecture armhf
+ 	fi
+ 	apt-get update
+-	apt-get dist-upgrade -y
++	eatmydata apt-get dist-upgrade -y
+ EOF
+diff --git a/stage0/00-configure-apt/files/99-build-optimizations b/stage0/00-configure-apt/files/99-build-optimizations
+new file mode 100644
+index 0000000..050e132
+--- /dev/null
++++ b/stage0/00-configure-apt/files/99-build-optimizations
+@@ -0,0 +1,10 @@
++// Build-time APT optimizations - removed during export
++// Enable parallel package downloads (default: 1)
++Acquire::Queue-Mode "access";
++APT::Acquire::Retries "3";
++
++// Pipeline depth for HTTP connections
++Acquire::http::Pipeline-Depth "10";
++
++// Don't install Suggests
++APT::Install-Suggests "false";

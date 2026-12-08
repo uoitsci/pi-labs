@@ -1,0 +1,18 @@
+# Build environment for pi-gen (arm64 branch) + our stages and spec tests.
+# On an arm64 host (Apple Silicon, Podman/Docker VM) chroot steps run natively.
+FROM docker.io/debian:trixie
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get -y update && \
+    apt-get -y install --no-install-recommends \
+        quilt parted coreutils qemu-user-binfmt debootstrap zerofree zip \
+        dosfstools e2fsprogs libcap2-bin grep rsync xz-utils curl xxd file \
+        git kmod bc gpg pigz arch-test fdisk udev ca-certificates \
+        make patch python3 python3-pytest \
+        systemd-container procps curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# The repository (software/os) is bind-mounted here; pi-gen/work and
+# pi-gen/deploy are volumes mounted over it so they live on a Linux filesystem.
+WORKDIR /os

@@ -1,0 +1,24 @@
+# OTU Science netboot root: NFS root + overlayroot + LDAP auth + SSHFS homes
+# No image export; the rootfs is served directly over NFS.
+# Build: make netboot   (rootfs in pi-gen/work/otsci-netboot/piserver/rootfs/)
+
+export OS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+IMG_NAME='otsci-netboot'
+STAGE_LIST="stage0 stage1 stage2 stage3 stage4 ${OS_DIR}/otsci ${OS_DIR}/piserver"
+
+# NFS root the clients mount. Must match the server's /etc/exports.
+export PISERVER_NFS_SERVER='172.16.64.171'
+export PISERVER_NFS_PATH='/home/science/pi-gen/work/otsci-netboot/piserver/rootfs'
+
+# Local science user (the piserver stage removes it; LDAP provides users)
+FIRST_USER_NAME=science
+FIRST_USER_PASS=science
+DISABLE_FIRST_BOOT_USER_RENAME=1
+
+LOCALE_DEFAULT='en_CA.UTF-8'
+TIMEZONE_DEFAULT='America/Toronto'
+KEYBOARD_KEYMAP='us'
+KEYBOARD_LAYOUT='English (US)'
+
+ENABLE_SSH=1

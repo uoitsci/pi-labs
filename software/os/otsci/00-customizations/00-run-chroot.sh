@@ -1,52 +1,35 @@
-# Current setup expects piserver DNS record
-echo "172.16.192.138            piserver" >> /etc/hosts
-
-# Campus DNS servers
-{
-    echo "nameserver 205.211.180.196"
-    echo "nameserver 205.211.181.196"
-} > /etc/resolv.conf
+# otsci: Common customizations for OTU Science Raspberry Pi images
+# This stage runs after stage4. Exports standalone SD image by default.
+# Add piserver stage for netboot variant.
 
 # Set raspi-config settings
 /usr/bin/raspi-config nonint do_i2c 0 # Enable I2C
 /usr/bin/raspi-config nonint do_browser firefox # Firefox
-# TEST: Commented out - now handled by pi-gen config (commit 3b77da7, f6a540d)
-# Remove after verifying keyboard/locale work correctly
-#/usr/bin/raspi-config nonint do_change_timezone America/Toronto
-#/usr/bin/raspi-config nonint do_change_locale en_CA.UTF-8
-#/usr/bin/raspi-config nonint do_configure_keyboard us
+# Locale, timezone and keyboard come from pi-gen config (LOCALE_DEFAULT etc.)
 /usr/bin/raspi-config nonint do_boot_behaviour B3 # Boot to GUI login
 
-# Show all kernel messages
-sed -i 's# quiet##g' /boot/firmware/cmdline.txt
+# Show all kernel messages immediately - remove splash and quiet
+sed -i 's# quiet##g; s# splash##g' /boot/firmware/cmdline.txt
 
-# Addressed in pigen commit 674c30e
-# RPi.GPIO is no longer supported on RPi 5
-#apt remove -y python3-rpi.gpio
+# Disable plymouth splash screen for immediate console output
+systemctl mask plymouth-start.service plymouth-read-write.service plymouth-quit.service plymouth-quit-wait.service 2>/dev/null || true
 
-# Also remove Lynx
-apt remove -y lynx
+apt-get remove -y -q lynx
 
-# Install required Python module(s)
-pip3 install --break-system-packages \
+# Install Python packages into /usr/local (persistent cache mounted by 00-run.sh).
+# --ignore-installed: pip cannot uninstall Debian-owned packages (no RECORD file,
+# e.g. typing_extensions), so newer versions go into /usr/local alongside them.
+export PIP_CACHE_DIR=/var/cache/pip
+pip3 install --break-system-packages --ignore-installed \
+    --find-links /var/cache/wheels \
     adafruit-circuitpython-ht16k33 \
     adafruit-blinka \
     adafruit-platformdetect \
     jupyterlab \
     arm-jupyter-kernel \
-    nbgitpuller || {
-        echo "Warning: Some pip packages failed to install"
-        echo "Retrying with --ignore-installed..."
-        pip3 install --break-system-packages --ignore-installed \
-            adafruit-circuitpython-ht16k33 \
-            adafruit-blinka \
-            adafruit-platformdetect \
-            jupyterlab \
-            arm-jupyter-kernel \
-            nbgitpuller
-    }
+    nbgitpuller
 
-python3 -m arm_kernel.install || echo "Warning: ARM kernel installation failed"
+python3 -m arm_kernel.install
 
 # Install custom jupyter-lab wrapper for nbgitpuller integration
 # Must be after pip install to avoid being overwritten
@@ -99,35 +82,44 @@ apt-get remove -y -q cups-\* system-config-printer\* geany
 echo "disable_splash=1" >> /boot/firmware/config.txt
 
 # Set HDMI output on port 0 to 1080p@60 Hz since students frequently plug
-# in the monitor after power.  Also defaults keyboard to function mode
-# so students can use F5 to run programs in IDLE.
-sed -i 's/$/ video=HDMI-A-1:1920x1080@60D hid_apple.fnmode=2/' /boot/firmware/cmdline.txt
+# in the monitor after power.
+sed -i 's/$/ video=HDMI-A-1:1920x1080@60D/' /boot/firmware/cmdline.txt
 
-# Allow passwordless sudo for science user
-echo "science ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/010_science-nopasswd
+# Allow passwordless sudo for first user
+echo "${FIRST_USER_NAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/010_${FIRST_USER_NAME}-nopasswd
+chmod 0440 /etc/sudoers.d/010_${FIRST_USER_NAME}-nopasswd
 
-# Add a local admin account
-#userdel slocal || true
-#adduser --disabled-password --shell /bin/bash --gecos "Local Science Account" slocal
-#usermod -aG sudo slocal
-#echo -n "slocal:slocal" | chpasswd
 
-# Fix Wayfire keyboard settings (if present)
-for ini_file in /etc/wayfire/*.ini; do
-    [ -f "$ini_file" ] || continue
-    sed -i "s/pc105/pc104/" "$ini_file"
-    sed -i "s/uk/us/" "$ini_file"
+# Keyboard: /etc/default/keyboard (layout from pi-gen KEYBOARD_KEYMAP) is the
+# single source of truth. North American 104-key model instead of pc105.
+sed -i 's/^XKBMODEL=.*/XKBMODEL="pc104"/' /etc/default/keyboard
+. /etc/default/keyboard
+# Wayland compositors don't read /etc/default/keyboard: labwc takes XKB_DEFAULT_*
+# from its environment files. The login greeter has its own copy (ships as gb/pc105),
+# and raspi-config wrote a per-user copy (pc105) during the base stages, which
+# overrides the system one.
+for env_file in /etc/xdg/labwc/environment /etc/xdg/labwc-greeter/environment \
+                /home/*/.config/labwc/environment /etc/skel/.config/labwc/environment; do
+    [ -f "$env_file" ] || continue
+    sed -i '/^XKB_DEFAULT_\(MODEL\|LAYOUT\|VARIANT\|OPTIONS\)=/d' "$env_file"
+    {
+        echo "XKB_DEFAULT_MODEL=${XKBMODEL}"
+        echo "XKB_DEFAULT_LAYOUT=${XKBLAYOUT}"
+        [ -n "${XKBVARIANT}" ] && echo "XKB_DEFAULT_VARIANT=${XKBVARIANT}"
+        [ -n "${XKBOPTIONS}" ] && echo "XKB_DEFAULT_OPTIONS=${XKBOPTIONS}"
+        true
+    } >> "$env_file"
 done
 
-# Fix labwc and default keyboard settings
-for config_file in /etc/xdg/labwc/environment /etc/default/keyboard; do
-    [ -f "$config_file" ] || continue
-    sed -i "s/pc105/pc104/" "$config_file"
-    sed -i "s/gb/us/" "$config_file"
-done
+# Canadian English spelling dictionaries (Firefox/LibreOffice/etc. use hunspell)
+apt-get remove -y -q hunspell-en-gb wbritish
+# /usr/share/dict/words follows the dictionaries-common debconf default, not alternatives
+select-default-wordlist --set-default='^canadian'
+readlink -f /usr/share/dict/words | grep -q canadian-english
 
-# And numlock
-sed -i "s/<numlock>off<\/numlock>/<numlock>on<\/numlock>/" /etc/xdg/labwc/rc.xml
+# NumLock on at login (labwc ships <numlock>off</numlock>)
+sed -i 's|<numlock>off</numlock>|<numlock>on</numlock>|' /etc/xdg/labwc/rc.xml
+grep -q '<numlock>on</numlock>' /etc/xdg/labwc/rc.xml
 
 # Required for LGPIO to function properly (https://github.com/joan2937/lg/issues/12)
 # Set in both bash.bashrc (interactive shells) and /etc/environment (PAM sessions including Jupyter kernels)
@@ -138,7 +130,7 @@ cat <<EOF>/tmp/eeprom-config.txt
 [all]
 BOOT_ORDER=0xf721
 HDMI_DELAY=0
-DISABLE_HDMI=1
+DISABLE_HDMI=0
 EOF
 
 EEPROM_BIN=$(ls -t /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-*.bin 2>/dev/null | head -1)

@@ -19,13 +19,15 @@ This guide describes the `PiServer` implementation, which transforms Raspberry P
 The build system extends the `pi-gen` stage-based pipeline:
 
 ```
-pi-gen/                      Official Raspberry Pi operating system builder
 software/os/
-├── piserver/                Network boot and read-only stages
+├── pi-gen/                  Upstream pi-gen (arm64 branch, git submodule)
+├── patches/                 Patches applied to pi-gen by `make prepare`
+├── config-otsci             Standalone SD image: stage0-4, otsci, standalone
+├── config-otsci-netboot     Netboot root: stage0-4, otsci, piserver
+├── standalone/              Exports the SD card image
+├── piserver/                Network boot, read-only root, LDAP and SSHFS
 │   ├── prerun.sh            Stage initialization
-│   ├── 00-netboot/          NFS root configuration
-│   ├── 01-roroot/           Read-only root filesystem
-│   └── 02-auth/             LDAP authentication
+│   └── 00-netboot/          All piserver configuration (one initramfs rebuild)
 └── otsci/                   Ontario Tech customizations
     ├── prerun.sh            Stage initialization
     └── 00-customizations/   Tools and configuration
@@ -33,7 +35,9 @@ software/os/
 
 Each stage runs sequentially and builds on the earlier stage's output.
 
-## Stage `00-netboot`: NFS root configuration
+The `piserver/00-netboot` stage runs the steps in the following three sections in order, followed by a single `initramfs` rebuild.
+
+## NFS root configuration
 
 This stage configures the system to boot from a network filesystem instead of local storage.
 
@@ -41,7 +45,7 @@ This stage configures the system to boot from a network filesystem instead of lo
 
 **NFS server**: `172.16.64.171`
 
-**NFS path**: `/home/science/pi-gen/work/otsci/otsci/rootfs`
+**NFS path**: `/home/science/pi-gen/work/otsci-netboot/piserver/rootfs` (set by `PISERVER_NFS_PATH` in `software/os/config-otsci-netboot`; must match the server's `/etc/exports`)
 
 **Protocol**: NFSv4.2
 
@@ -70,7 +74,7 @@ The stage also:
 | `/etc/fstab` | Remove `BOOTDEV` and `ROOTDEV` entries |
 | `/usr/share/initramfs-tools/hooks/zz-nfs4` | NFSv4 support script |
 
-## Stage `01-roroot`: Read-only root filesystem
+## Read-only root filesystem
 
 This stage converts the filesystem to read-only mode with a writable overlay in RAM.
 
@@ -105,6 +109,7 @@ Key changes:
 | File | Change |
 |------|--------|
 | `/etc/chromium.d/99-piserver-disable-cache` | Disable disk cache |
+| `/etc/firefox/policies/policies.json` | Disable Firefox disk cache |
 | `/etc/mtab` | Symlink to `/proc/self/mounts` |
 | `/boot/firmware/cmdline.txt` | Remove init, fsck, and rootfstype parameters |
 
@@ -114,7 +119,7 @@ Key changes:
 - `regenerate_ssh_host_keys.service`
 - `sshswitch.service`
 
-## Stage `02-auth`: LDAP authentication
+## LDAP authentication
 
 This stage configures centralized user management through LDAP with SSHFS home directory mounting.
 
@@ -216,6 +221,7 @@ The stage sets HDMI output to 1920×1080 at 60 Hz. This ensures display output w
 - `idle`: Python IDE
 - `vim`: Text editor
 - `cmake`: Build tool
+- `firefox`, `chromium`: Web browsers (Raspberry Pi OS no longer installs a browser by default)
 
 ### Packages removed
 
@@ -267,35 +273,15 @@ LGPIO requires a writable working directory. The implementation sets `LG_WD=/tmp
 
 ## Building images
 
-To build a `PiServer` image, run `pi-gen` with the `piserver` and `otsci` stages enabled.
-
-### Requirements
-
-- A Debian-based Linux system or Docker
-- `pi-gen` repository cloned
-- Sudo access for chroot operations
-
-### Build process
-
-1. Clone the `pi-gen` repository.
-
-2. Copy the `piserver` and `otsci` directories into the `pi-gen` directory.
-
-3. Configure `pi-gen` to include these stages in the build.
-
-4. Run the `pi-gen` build script.
-
-5. Find the output image in the `deploy` directory.
+Run `make` in `software/os`. See [`software/os/docs/building.md`](../../software/os/docs/building.md) for targets, container builds on macOS, and the cached base stages.
 
 ### Build order
 
 Stages run in this order:
 
-1. `pi-gen` stage0 through stage2 (base Raspberry Pi operating system)
-2. `piserver/00-netboot`
-3. `piserver/01-roroot`
-4. `piserver/02-auth`
-5. `otsci/00-customizations`
+1. `pi-gen` stage0 through stage4 (Raspberry Pi OS desktop, cached between builds)
+2. `otsci/00-customizations`
+3. `standalone` (SD card image export) or `piserver/00-netboot` (netboot root)
 
 ## Data flow
 
