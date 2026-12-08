@@ -12,3 +12,9 @@ image:
 
 layer:
   otsci_netboot: otsci-netboot
+
+# Lab server and campus network (otsci-netboot layer; these are its defaults)
+lab:
+  server: 172.16.192.138
+  ldap_base: dc=raspberrypi,dc=local
+  dns: 205.211.180.196 205.211.181.196

@@ -17,19 +17,16 @@ for f in /etc/default/locale /etc/locale.conf; do
     printf 'LANG=%s\n' "${IGconf_locale_default}" > "$1$f"
 done
 
-# Keyboard: North American 104-key model (locale-config writes the layout)
-sed -i 's/^XKBMODEL=.*/XKBMODEL="pc104"/' "$1/etc/default/keyboard"
-
 # lgpio needs a writable working directory (https://github.com/joan2937/lg/issues/12).
 # bash.bashrc covers interactive shells, /etc/environment PAM sessions (Jupyter kernels).
 echo "export LG_WD=/tmp" | append_once /etc/bash.bashrc otsci-lgpio
 echo "LG_WD=/tmp" | append_once /etc/environment otsci-lgpio
 
 # Pi 5 bootloader update, applied on the next boot from local media:
-# network boot first, HDMI ready immediately
-cat > "$1/tmp/eeprom-config.txt" <<'EOF'
+# boot order (IGconf_otsci_eeprom_boot_order), HDMI ready immediately
+cat > "$1/tmp/eeprom-config.txt" <<EOF
 [all]
-BOOT_ORDER=0xf721
+BOOT_ORDER=${IGconf_otsci_eeprom_boot_order}
 HDMI_DELAY=0
 DISABLE_HDMI=0
 EOF

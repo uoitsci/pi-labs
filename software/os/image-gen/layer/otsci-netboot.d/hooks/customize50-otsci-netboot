@@ -1,23 +1,19 @@
 #!/bin/bash
-# otsci-netboot ($1 is the rootfs). Port of ../piserver/00-netboot/01-run.sh
-# and 02-run-chroot.sh; the kernel command line comes from the netboot image
-# layout (image/netboot).
+# otsci-netboot ($1 is the rootfs): edits to stock files with no drop-in
+# point. Files (Chromium cache flags, zram swap, pam_mount for SSHFS homes) are
+# in customize.overlay; settings (IGconf_lab_*) in otsci-netboot.yaml.
 set -eu
 ROOTFS_DIR=$1
 . "${LAYER_DIR}/../lib/conf.sh"
 
-# Files (Chromium cache flags, zram swap, pam_mount for SSHFS homes) are in
-# customize.overlay.
-
 # --- Campus network -------------------------------------------------------------
-echo "172.16.192.138            piserver" | append_once /etc/hosts piserver
+echo "${IGconf_lab_server}            piserver" | append_once /etc/hosts piserver
 # Campus DNS (pi-gen: the kernel's ip=dhcp configured the interface but not
 # resolv.conf; kept as is, to be revisited with the initramfs's NetworkManager)
 rm -f "$1/etc/resolv.conf"
-printf 'nameserver 205.211.180.196\nnameserver 205.211.181.196\n' > "$1/etc/resolv.conf"
+printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
 
 # --- Read-only root -----------------------------------------------------------------
-ln -sf /proc/self/mounts "$1/etc/mtab"
 chroot "$1" systemctl disable systemd-random-seed.service
 rm -f "$1/usr/lib/tmpfiles.d/dbus.conf" "$1/usr/lib/tmpfiles.d/debian.conf"
 sed -i 's@^L /var/lock @#L /var/lock @' "$1/usr/lib/tmpfiles.d/legacy.conf"

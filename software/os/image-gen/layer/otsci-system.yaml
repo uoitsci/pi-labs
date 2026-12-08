@@ -7,6 +7,16 @@
 #  splash, HDMI forced on, and a Pi 5 EEPROM update that network boots first.
 #  (pi-gen: ../otsci/00-system)
 # X-Env-Layer-Requires: rpi-misc-utils,locale-config
+#
+# X-Env-VarPrefix: otsci
+#
+# X-Env-Var-eeprom_boot_order: 0xf721
+# X-Env-Var-eeprom_boot_order-Desc: BOOT_ORDER for the Pi 5 bootloader update
+#  shipped in /boot/firmware (applied at the next boot from local media).
+#  0xf721: network, SD card, USB, then retry.
+# X-Env-Var-eeprom_boot_order-Required: n
+# X-Env-Var-eeprom_boot_order-Valid: regex:^0x[0-9a-fA-F]{1,8}$
+# X-Env-Var-eeprom_boot_order-Set: y
 # METAEND
 ---
 mmdebstrap:
@@ -19,6 +29,9 @@ mmdebstrap:
   # rpi-misc-skel writes the final /etc/hosts later.
   essential-hooks:
     - echo "127.0.1.1 $IGconf_device_hostname" >> "$1/etc/hosts"
+    # North American 104-key keyboard (locale-base preseeds the layout)
+    - echo keyboard-configuration keyboard-configuration/modelcode string pc104
+        | chroot $1 debconf-set-selections
   cleanup-hooks:
     - sed -i '/^force-unsafe-io$/d' "$1/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
   packages:

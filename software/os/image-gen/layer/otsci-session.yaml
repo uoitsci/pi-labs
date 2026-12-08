@@ -7,3 +7,8 @@
 #  power-off reason in the journal.
 # X-Env-Layer-Requires: otsci-jupyter
 # METAEND
+---
+mmdebstrap:
+  customize-hooks:
+    # Log the PMIC power-off reason at each boot (unit in customize.overlay)
+    - $BDEBSTRAP_HOOKS/enable-units "$1" otsci-power-reason

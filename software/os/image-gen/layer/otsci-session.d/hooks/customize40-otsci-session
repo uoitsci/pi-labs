@@ -9,6 +9,3 @@ ROOTFS_DIR=$1
 append_once /etc/xdg/labwc/environment otsci-session <<'ENV'
 XDG_CACHE_HOME=${XDG_RUNTIME_DIR}/cache
 ENV
-
-# Log the PMIC power-off reason at each boot
-chroot "$1" systemctl enable otsci-power-reason.service
