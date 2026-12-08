@@ -25,7 +25,7 @@ Everything lives in the Podman volume `otsci-rig-work` (mounted at `/work`):
 | SD/USB image | `/work/sd/image-otsci-<date>/otsci.img` |
 | NFS root tarball | `/work/netboot/image-otsci-netboot-<date>/otsci-netboot.tar.zst` |
 | Root filesystems (tests) | `/work/{sd,netboot}/chroot-<date>/filesystem` |
-| Shared downloads | `/work/apt-cache` (.debs), `/work/cache` (pip, tool sources) |
+| Shared downloads | `/work/apt-cache` (.debs), `/work/cache` (uv, tool sources) |
 
 Every build starts from an empty directory (mmdebstrap): there is no cached
 base to go stale and no `clean-base`.
@@ -108,10 +108,9 @@ Layer variables, set in the config files (defaults in the layers' headers;
   the server's `/etc/exports` must match.
 - **Chromium is the only browser** (pi-gen ships Firefox too, and makes it
   the default): better coverage of current web standards. Its profile and
-  cache live in RAM like Firefox's did (`otsci-session`, which uses
-  `../otsci/03-session`'s files without the Firefox wrapper and policy). The
-  boot test's session (desktop, JupyterLab, Chromium) measured 573 MB PSS in
-  nspawn, against ~1.1 GB with Firefox.
+  cache live in RAM like Firefox's did (`otsci-session`). The boot test's
+  session (desktop, JupyterLab, browser) measured 573 MB PSS in nspawn with
+  Chromium, against 998 MB for pi-gen's with Firefox.
 - **Default browser** is set system-wide (`x-www-browser`,
   `/etc/xdg/mimeapps.list`), so LDAP users get it too; raspi-config only
   set it for users that existed at build time.
@@ -138,9 +137,9 @@ Layer variables, set in the config files (defaults in the layers' headers;
 
 | | rpi-image-gen | pi-gen |
 |---|---|---|
-| Netboot root filesystem | 2.6 GB, 944 packages | 5.6 GB, 1659 packages |
-| Netboot tarball (zstd) | 894 MB | — |
-| SD/USB image | 4.3 GB raw (3.3 GB allocated); 2.6 GB rootfs, 936 packages | — |
+| Netboot root filesystem | 2.6 GB, 940 packages | 5.6 GB, 1659 packages |
+| Netboot tarball (zstd) | 892 MB | — |
+| SD/USB image | 4.3 GB raw (3.3 GB allocated); 2.6 GB rootfs, 935 packages | — |
 | Initramfs | netboot 33 MB (dracut), SD 22 MB (initramfs-tools) | — |
 
 Tests (shared `../otsci/tests`): spec SD 70 passed, 8 skipped (netboot-only,

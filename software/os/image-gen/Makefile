@@ -8,7 +8,7 @@
 #   make smoke           stock rpi-image-gen minbase image (toolchain check)
 #
 # Each build starts from scratch (mmdebstrap); downloads are shared by all builds:
-# .debs in $(WORK)/apt-cache, pip and tool sources in $(WORK)/cache.
+# .debs in $(WORK)/apt-cache, uv and tool sources in $(WORK)/cache.
 #
 # On macOS/arm64 run targets in the container (rootful Podman machine, see
 # ../docs/building.md):
