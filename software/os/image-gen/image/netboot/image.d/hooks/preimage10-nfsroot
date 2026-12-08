@@ -1,8 +1,11 @@
 #!/bin/bash
-# Kernel command line for an NFS root ($1 is the rootfs). Must be rw: the
-# initramfs puts a RAM overlay (overlayroot) on top, which makes it read-only.
+# Kernel command line for an NFS root ($1 is the rootfs), read by the dracut
+# initramfs (otsci-netboot): NetworkManager brings the network up (ip=dhcp),
+# the nfs module mounts the root read-only over NFSv4, and rootovl puts a RAM
+# overlay on top (dracut's overlay-root module), so the root is writable but
+# every boot starts clean.
 set -eu
 
 mkdir -p "$LAYER_WORKDIR/for/linux-base/cmdline.d"
-echo "-root=* -rootfstype=* -fsck.* root=/dev/nfs nfsroot=${IGconf_image_nfs_server}:${IGconf_image_nfs_path},vers=4.2 rw ip=dhcp logo.nologo" \
+echo "-root=* -rootfstype=* -fsck.* root=nfs4:${IGconf_image_nfs_server}:${IGconf_image_nfs_path} ip=dhcp rootovl logo.nologo" \
     > "$LAYER_WORKDIR/for/linux-base/cmdline.d/50-root"

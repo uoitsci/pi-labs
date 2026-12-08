@@ -40,7 +40,7 @@ layer/otsci-system.yaml     packages the labs need; boot settings as fragments
 layer/otsci-desktop.yaml    Wayland desktop core, Chromium
 layer/otsci-jupyter.yaml    JupyterLab etc. (pip)
 layer/otsci-session.yaml    power-cut hardening
-layer/otsci-netboot.yaml    NFS root, overlayroot, LDAP, SSHFS homes
+layer/otsci-netboot.yaml    dracut (NFS root, RAM overlay), LDAP, SSHFS homes
 image/netboot/              "image" layout for netboot: NFS kernel command
                             line + rootfs tarball instead of a disk image
 lib/run-pigen-stage.sh      runs one of our pi-gen stage directories
@@ -71,8 +71,17 @@ shipping files to edit.
   image boots from an SD card or a USB drive. ext4 has 16 KiB blocks (the Pi 5
   kernel's page size): **Pi 5 only**.
 - **Netboot** has no disk image: `image/netboot` puts
-  `root=/dev/nfs nfsroot=<server>:<path>,vers=4.2 rw ip=dhcp` on the kernel
-  command line and packs the root filesystem into a tarball for the server.
+  `root=nfs4:<server>:<path> ip=dhcp rootovl` on the kernel command line and
+  packs the root filesystem into a tarball for the server.
+- **dracut** builds the initramfs, not initramfs-tools: its `nfs` and
+  `network-manager` modules mount the root over NFSv4 (read-only) and its
+  `overlay-root` module (`rootovl`) puts a RAM overlay on top. That replaces
+  overlayroot and pi-gen's `zz-nfs4` initramfs hook. rpi-image-gen builds the
+  initramfs (`customize60-dracut`, generic, Pi 5 kernel only); we only add
+  `/etc/dracut.conf.d/50-otsci.conf`. `systemd.volatile=overlay` was the first
+  idea, but dracut mounts an NFS root from its network queue, which isn't
+  ordered before systemd's volatile-root service; `rootovl` runs after the
+  mount (pre-pivot) and is meant for exactly this.
   The NFS path defaults to `/srv/otsci/netboot` (`config/otsci-netboot.yaml`);
   the server's `/etc/exports` must match.
 - **Chromium is the only browser** (pi-gen ships Firefox too, and makes it
@@ -113,7 +122,7 @@ shipping files to edit.
 
 Tests (shared `../otsci/tests`): spec SD 72 passed, 6 skipped (netboot-only), netboot 76 passed, 2 skipped; boot
 (nspawn, SD rootfs) 37 passed. Netboot is checked by the spec tests and by
-inspecting the initramfs (NFS mount and overlayroot present) and
+inspecting the initramfs (NFS, NetworkManager and overlay present) and
 `cmdline.txt`; it has **not** been booted on a Pi yet.
 
 ## Open decisions
@@ -121,9 +130,7 @@ inspecting the initramfs (NFS mount and overlayroot present) and
 Simplifications the spike suggests, not made yet:
 
 1. ~~**One browser.**~~ Done: Chromium only.
-2. **dracut instead of initramfs-tools + overlayroot.** dracut mounts NFSv4
-   natively and `systemd.volatile=overlay` gives the same throw-away root
-   writes, which would replace overlayroot and our `zz-nfs4` initramfs hook.
+2. ~~**dracut instead of initramfs-tools + overlayroot.**~~ Done (netboot).
 3. **One root filesystem for SD and netboot.** They differ only in the kernel
    command line and where users come from (local `science` vs LDAP); a single
    build with both could serve both.

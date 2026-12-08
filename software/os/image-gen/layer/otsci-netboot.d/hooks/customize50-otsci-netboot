@@ -7,22 +7,36 @@ ROOTFS_DIR=$1
 OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
 . "${OS_DIR}/lib/conf.sh"
 
-# NFSv4 initramfs hook, overlayroot config, Chromium cache flags, zram swap,
-# pam_mount (SSHFS homes). Not needed here: the cloud-init marker (not installed)
-# and our per-boot SSH host key unit (the openssh-server layer ships one).
+# Chromium cache flags, zram swap, pam_mount (SSHFS homes). Not needed here:
+# pi-gen's initramfs-tools NFSv4 hook and overlayroot config (dracut does both,
+# below), the cloud-init marker (not installed) and our per-boot SSH host key
+# unit (the openssh-server layer ships one).
 install_tree "${OS_DIR}/piserver/00-netboot/files"
-rm -f "$1/etc/cloud/cloud-init.disabled" "$1/etc/systemd/system/otsci-ssh-hostkeys.service"
+rm -f "$1/etc/cloud/cloud-init.disabled" "$1/etc/systemd/system/otsci-ssh-hostkeys.service" \
+    "$1/etc/overlayroot.local.conf" "$1/usr/share/initramfs-tools/hooks/zz-nfs4"
 rmdir "$1/etc/cloud"
+rmdir --ignore-fail-on-non-empty "$1/usr/share/initramfs-tools/hooks" "$1/usr/share/initramfs-tools"
+
+# --- Initramfs: dracut ---------------------------------------------------------------
+# Installed here, not as a layer package, so apt swaps it in for initramfs-tools
+# if an earlier layer pulled that in. rpi-image-gen's customize60-dracut builds
+# the initramfs (generic, every installed kernel: Pi 5 only) after our hooks,
+# and the firmware package's kernel hook copies it to /boot/firmware.
+chroot "$1" apt-get install -y -q dracut dracut-network
+cat > "$1/etc/dracut.conf.d/50-otsci.conf" <<'CONF'
+# NFS root over the network (NetworkManager, as in the running system), with a
+# RAM overlay (overlay-root: "rootovl" on the kernel command line)
+add_dracutmodules+=" nfs network-manager overlay-root "
+# Not used on a lab Pi; keeps the initramfs small for TFTP
+omit_dracutmodules+=" plymouth crypt dm lvm mdraid nvdimm qemu qemu-net virtiofs resume lunmask "
+CONF
 
 # --- Campus network -------------------------------------------------------------
 echo "172.16.192.138            piserver" | append_once /etc/hosts piserver
-# Campus DNS: the kernel's ip=dhcp configures the interface but not resolv.conf
+# Campus DNS (pi-gen: the kernel's ip=dhcp configured the interface but not
+# resolv.conf; kept as is, to be revisited with the initramfs's NetworkManager)
 rm -f "$1/etc/resolv.conf"
 printf 'nameserver 205.211.180.196\nnameserver 205.211.181.196\n' > "$1/etc/resolv.conf"
-
-# --- Boot (config.txt: for/rpi-boot-firmware/config.txt.d) -----------------------------
-# Include the overlayroot and NFS hooks in every kernel's initramfs
-ini_set /etc/initramfs-tools/update-initramfs.conf '' update_initramfs all
 
 # --- Read-only root -----------------------------------------------------------------
 ln -sf /proc/self/mounts "$1/etc/mtab"
@@ -50,6 +64,3 @@ fi
 append_once /etc/security/group.conf piserver-hardware-groups <<'EOF'
 lightdm;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input
 EOF
-
-# The initramfs (with the NFSv4 hook and overlayroot from files/) is rebuilt by
-# rpi-image-gen's own customize60-initramfs-tools hook, after this one.

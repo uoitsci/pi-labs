@@ -24,12 +24,26 @@ def test_ssh_host_keys_generated_per_boot(etc: Path):
 
 
 def test_nfs_root_path(rootfs: Path):
+    """NFSv4 root with a RAM overlay on top, in one of the two initramfs forms."""
     cmdline = (rootfs / "boot" / "firmware" / "cmdline.txt").read_text()
     words = cmdline.split()
-    assert "root=/dev/nfs" in words, cmdline
-    nfsroot = [w for w in words if w.startswith("nfsroot=")]
-    assert len(nfsroot) == 1 and ",vers=4" in nfsroot[0], cmdline
-    assert "rw" in words, "the initramfs overlay needs the NFS root mounted rw"
+    roots = [w for w in words if w.startswith("root=")]
+    assert len(roots) == 1, cmdline
+    if roots[0].startswith("root=nfs4:"):
+        # dracut (rpi-image-gen): mounts it read-only, rootovl adds the overlay
+        assert "rootovl" in words, cmdline
+        assert "rw" not in words, "dracut mounts the shared NFS root ro"
+        conf = " ".join(p.read_text() for p in (rootfs / "etc/dracut.conf.d").glob("*.conf"))
+        for module in ("nfs", "network-manager", "overlay-root"):
+            assert f" {module} " in conf, f"dracut module {module} not added"
+        assert not (rootfs / "usr/sbin/update-initramfs").exists(), "initramfs-tools still installed"
+    else:
+        # initramfs-tools + overlayroot (pi-gen)
+        assert roots == ["root=/dev/nfs"], cmdline
+        nfsroot = [w for w in words if w.startswith("nfsroot=")]
+        assert len(nfsroot) == 1 and ",vers=4" in nfsroot[0], cmdline
+        assert "rw" in words, "the initramfs overlay needs the NFS root mounted rw"
+        assert (rootfs / "etc/overlayroot.local.conf").exists()
 
 
 def test_cloud_init_disabled(etc: Path):
