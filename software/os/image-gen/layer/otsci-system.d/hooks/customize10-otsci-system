@@ -1,0 +1,43 @@
+#!/bin/bash
+# otsci-system: settings that need the installed packages ($1 is the rootfs).
+set -eu
+ROOTFS_DIR=$1
+. "${LAYER_DIR}/../../lib/conf.sh"
+
+# The device layer writes its sudo rule with the default umask; sudoers.d is 0440
+find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
+
+# I2C device nodes for the labs (config.txt.d/50-otsci enables the bus)
+echo i2c-dev > "$1/etc/modules-load.d/otsci-i2c.conf"
+
+# /usr/share/dict/words: Canadian English
+chroot "$1" select-default-wordlist --set-default='^canadian'
+chroot "$1" readlink -f /usr/share/dict/words | grep -q canadian-english
+
+# Default locale: Canadian English. rpi-image-gen's locale layer generates the
+# locale (IGconf_locale_default) but deliberately sets LANG=C.UTF-8, LANGUAGE=C.
+for f in /etc/default/locale /etc/locale.conf; do
+    printf 'LANG=%s\n' "${IGconf_locale_default}" > "$1$f"
+done
+
+# Keyboard: North American 104-key model (locale-config writes the layout)
+sed -i 's/^XKBMODEL=.*/XKBMODEL="pc104"/' "$1/etc/default/keyboard"
+
+# lgpio needs a writable working directory (https://github.com/joan2937/lg/issues/12).
+# bash.bashrc covers interactive shells, /etc/environment PAM sessions (Jupyter kernels).
+echo "export LG_WD=/tmp" | append_once /etc/bash.bashrc otsci-lgpio
+echo "LG_WD=/tmp" | append_once /etc/environment otsci-lgpio
+
+# Pi 5 bootloader update, applied on the next boot from local media:
+# network boot first, HDMI ready immediately
+cat > "$1/tmp/eeprom-config.txt" <<'EOF'
+[all]
+BOOT_ORDER=0xf721
+HDMI_DELAY=0
+DISABLE_HDMI=0
+EOF
+chroot "$1" sh -eu -c '
+    bin=$(ls -t /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-*.bin | head -1)
+    rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd "$bin"
+    rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
+    rm -f /tmp/eeprom-config.txt'

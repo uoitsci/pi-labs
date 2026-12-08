@@ -11,3 +11,6 @@
 	path = software/os/pi-gen
 	url = https://github.com/RPi-Distro/pi-gen
 	branch = arm64
+[submodule "software/os/rpi-image-gen"]
+	path = software/os/rpi-image-gen
+	url = https://github.com/raspberrypi/rpi-image-gen

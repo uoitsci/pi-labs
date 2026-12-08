@@ -1,0 +1,3 @@
+# OTU Science: I2C for the labs; kernel messages instead of the rainbow splash
+dtparam=i2c_arm=on
+disable_splash=1

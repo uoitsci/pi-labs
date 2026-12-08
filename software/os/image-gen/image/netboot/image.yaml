@@ -1,0 +1,27 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-image-netboot
+# X-Env-Layer-Category: image
+# X-Env-Layer-Desc: NFS root for network-booted lab Pis. No disk image: the
+#  kernel command line mounts the root over NFS, and the filesystem is packed
+#  into a tarball for the server, which exports it read-only and serves its
+#  /boot/firmware over TFTP.
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Requires: image-base
+# X-Env-Layer-Provides: image
+#
+# X-Env-VarPrefix: image
+#
+# X-Env-Var-nfs_server: 172.16.64.171
+# X-Env-Var-nfs_server-Desc: NFS server holding the root filesystem.
+# X-Env-Var-nfs_server-Required: n
+# X-Env-Var-nfs_server-Valid: string
+# X-Env-Var-nfs_server-Set: y
+#
+# X-Env-Var-nfs_path: /srv/otsci/netboot
+# X-Env-Var-nfs_path-Desc: Exported path of the root filesystem on the NFS
+#  server. Must match the server's /etc/exports and where the tarball is
+#  unpacked.
+# X-Env-Var-nfs_path-Required: n
+# X-Env-Var-nfs_path-Valid: string
+# X-Env-Var-nfs_path-Set: y
+# METAEND

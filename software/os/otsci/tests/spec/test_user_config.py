@@ -8,20 +8,23 @@ import pytest
 class TestSudoConfiguration:
     """Verify sudo configuration for science user (standalone image only)."""
 
-    def test_sudoers_file_exists(self, etc: Path):
-        """Passwordless sudo file for science user should exist."""
-        sudoers = etc / "sudoers.d" / "010_science-nopasswd"
-        assert sudoers.exists(), "sudo config for science user not found"
+    RULE = "science ALL=(ALL) NOPASSWD: ALL"
 
-    def test_sudoers_content(self, etc: Path):
-        """Sudoers file should grant passwordless sudo to science."""
-        sudoers = etc / "sudoers.d" / "010_science-nopasswd"
-        content = sudoers.read_text()
-        assert "science ALL=(ALL) NOPASSWD: ALL" in content, "Incorrect sudoers configuration"
+    @pytest.fixture
+    def sudoers(self, etc: Path) -> Path:
+        """The sudoers.d file granting science passwordless sudo (pi-gen names it
+        010_science-nopasswd, rpi-image-gen 010_rpi-nopasswd)."""
+        for path in sorted((etc / "sudoers.d").glob("*")):
+            if path.is_file() and self.RULE in path.read_text():
+                return path
+        pytest.fail(f"no /etc/sudoers.d file grants '{self.RULE}'")
 
-    def test_sudoers_permissions(self, etc: Path):
+    def test_sudoers_grants_passwordless_sudo(self, sudoers: Path):
+        """Some sudoers.d file grants passwordless sudo to science."""
+        assert sudoers.exists()
+
+    def test_sudoers_permissions(self, sudoers: Path):
         """Sudoers file should be 0440 like every other sudoers.d entry."""
-        sudoers = etc / "sudoers.d" / "010_science-nopasswd"
         mode = sudoers.stat().st_mode & 0o777
         assert mode == 0o440, f"Sudoers has wrong permissions: {oct(mode)}"
 

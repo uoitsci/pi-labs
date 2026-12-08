@@ -1,0 +1,55 @@
+#!/bin/bash
+# otsci-netboot ($1 is the rootfs). Port of ../piserver/00-netboot/01-run.sh
+# and 02-run-chroot.sh; the kernel command line comes from the netboot image
+# layout (image/netboot).
+set -eu
+ROOTFS_DIR=$1
+OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
+. "${OS_DIR}/lib/conf.sh"
+
+# NFSv4 initramfs hook, overlayroot config, Chromium cache flags, zram swap,
+# pam_mount (SSHFS homes). Not needed here: the cloud-init marker (not installed)
+# and our per-boot SSH host key unit (the openssh-server layer ships one).
+install_tree "${OS_DIR}/piserver/00-netboot/files"
+rm -f "$1/etc/cloud/cloud-init.disabled" "$1/etc/systemd/system/otsci-ssh-hostkeys.service"
+rmdir "$1/etc/cloud"
+
+# --- Campus network -------------------------------------------------------------
+echo "172.16.192.138            piserver" | append_once /etc/hosts piserver
+# Campus DNS: the kernel's ip=dhcp configures the interface but not resolv.conf
+rm -f "$1/etc/resolv.conf"
+printf 'nameserver 205.211.180.196\nnameserver 205.211.181.196\n' > "$1/etc/resolv.conf"
+
+# --- Boot (config.txt: for/rpi-boot-firmware/config.txt.d) -----------------------------
+# Include the overlayroot and NFS hooks in every kernel's initramfs
+ini_set /etc/initramfs-tools/update-initramfs.conf '' update_initramfs all
+
+# --- Read-only root -----------------------------------------------------------------
+ln -sf /proc/self/mounts "$1/etc/mtab"
+chroot "$1" systemctl disable systemd-random-seed.service
+rm -f "$1/usr/lib/tmpfiles.d/dbus.conf" "$1/usr/lib/tmpfiles.d/debian.conf"
+sed -i 's@^L /var/lock @#L /var/lock @' "$1/usr/lib/tmpfiles.d/legacy.conf"
+# No log rotation on a RAM overlay
+chroot "$1" apt-get purge -y -q logrotate
+
+# --- Per-client identity ------------------------------------------------------------
+# Empty machine-id: systemd generates one in RAM at each boot, not a first boot
+: > "$1/etc/machine-id"
+mkdir -p "$1/var/lib/dbus"
+ln -sf /etc/machine-id "$1/var/lib/dbus/machine-id"
+
+# --- Login: LDAP users ----------------------------------------------------------------
+# No local accounts: drop the device layer's user and its sudo rule
+chroot "$1" userdel -r "${IGconf_device_user1}"
+rm -f "$1"/etc/sudoers.d/010_rpi-*passwd
+if [ -f "$1/etc/lightdm/lightdm.conf" ]; then
+    ini_add /etc/lightdm/lightdm.conf LightDM user-authority-in-system-dir true
+    ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true
+    insert_after /etc/pam.d/lightdm '^@include common-auth' 'auth       optional   pam_group.so'
+fi
+append_once /etc/security/group.conf piserver-hardware-groups <<'EOF'
+lightdm;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input
+EOF
+
+# The initramfs (with the NFSv4 hook and overlayroot from files/) is rebuilt by
+# rpi-image-gen's own customize60-initramfs-tools hook, after this one.

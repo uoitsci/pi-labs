@@ -1,0 +1,31 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-netboot
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: Lab netboot client: shared read-only NFS root with a RAM
+#  overlay (overlayroot), LDAP users with SSHFS homes from piserver, per-boot
+#  identity (machine-id, SSH host keys), zram swap. Shares its config files
+#  with the pi-gen build (../piserver/00-netboot/files).
+# X-Env-Layer-Requires: otsci-session
+# METAEND
+---
+env:
+  # The kernel package builds an initramfs: NFSv4 and overlayroot need one
+  INITRD: "Yes"
+mmdebstrap:
+  essential-hooks:
+    - |-
+      chroot $1 debconf-set-selections <<'EOF'
+      nslcd nslcd/ldap-uris string ldap://piserver
+      nslcd nslcd/ldap-base string dc=raspberrypi,dc=local
+      libnss-ldapd libnss-ldapd/nsswitch multiselect group, passwd, shadow
+      EOF
+  packages:
+    - initramfs-tools
+    - nfs-common
+    - overlayroot
+    - nslcd
+    - libnss-ldapd
+    - libpam-ldapd
+    - sshfs
+    - libpam-mount

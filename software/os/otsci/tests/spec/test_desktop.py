@@ -67,3 +67,9 @@ class TestGreeter:
         image1 = rootfs / "usr" / "share" / "pixmaps" / "default-user.png"
         image2 = rootfs / "var" / "lib" / "AccountsService" / "icons" / "science"
         assert image1.exists() or image2.exists(), "Default user image not found"
+
+
+def test_firefox_default_browser(etc: Path):
+    """x-www-browser (what desktop apps fall back to) is Firefox."""
+    link = etc / "alternatives" / "x-www-browser"
+    assert link.is_symlink() and str(link.readlink()) == "/usr/bin/firefox", link

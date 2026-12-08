@@ -1,0 +1,38 @@
+#!/bin/bash
+# otsci-desktop ($1 is the rootfs): the pi-gen stage, then settings that
+# pi-gen's base stages or otsci/00-system make with raspi-config.
+set -eu
+"${LAYER_DIR}/../lib/run-pigen-stage.sh" "$1" "${LAYER_DIR}/../../otsci/01-desktop"
+
+# Firefox as the default browser for everyone, LDAP users included
+# (raspi-config's do_browser only sets it for the users that exist at build time)
+chroot "$1" update-alternatives --set x-www-browser /usr/bin/firefox
+cat > "$1/etc/xdg/mimeapps.list" <<'EOF'
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+EOF
+
+# Graphical login without autologin (raspi-config do_boot_behaviour B3)
+sed -i 's/^autologin-user=/#autologin-user=/' "$1/etc/lightdm/lightdm.conf"
+# Show kernel messages instead of the Plymouth splash (rpd-common pulls it in)
+chroot "$1" systemctl mask plymouth-start.service plymouth-read-write.service \
+    plymouth-quit.service plymouth-quit-wait.service
+
+# labwc doesn't read /etc/default/keyboard: it takes XKB_DEFAULT_* from its
+# environment files (session default, greeter, per-user copies), which
+# Raspberry Pi OS ships with UK values.
+. "$1/etc/default/keyboard"
+for env_file in "$1"/etc/xdg/labwc/environment "$1"/etc/xdg/labwc-greeter/environment \
+                "$1"/home/*/.config/labwc/environment "$1"/etc/skel/.config/labwc/environment; do
+    [ -f "$env_file" ] || continue
+    sed -i '/^XKB_DEFAULT_\(MODEL\|LAYOUT\|VARIANT\|OPTIONS\)=/d' "$env_file"
+    {
+        echo "XKB_DEFAULT_MODEL=${XKBMODEL}"
+        echo "XKB_DEFAULT_LAYOUT=${XKBLAYOUT}"
+        [ -n "${XKBVARIANT}" ] && echo "XKB_DEFAULT_VARIANT=${XKBVARIANT}"
+        [ -n "${XKBOPTIONS}" ] && echo "XKB_DEFAULT_OPTIONS=${XKBOPTIONS}"
+        true
+    } >> "$env_file"
+done

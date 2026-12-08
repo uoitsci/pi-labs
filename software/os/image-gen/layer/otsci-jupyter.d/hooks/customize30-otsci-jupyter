@@ -1,0 +1,39 @@
+#!/bin/bash
+# otsci-jupyter ($1 is the rootfs): JupyterLab and the lab libraries, installed
+# with uv (shipped in the image for anyone to use), then our launcher, menu and
+# autostart entries and settings from the pi-gen stage's files/.
+set -eu
+ROOTFS_DIR=$1
+OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
+. "${OS_DIR}/lib/conf.sh"
+
+install -m 0755 -o root -g root /usr/local/bin/uv /usr/local/bin/uvx "$1/usr/local/bin/"
+
+# uv's cache (downloads, built wheels) persists across builds in the work volume
+cache="${IGconf_sys_cachedir:?}/uv"
+mkdir -p "$cache" "$1/var/cache/uv"
+mount --bind "$cache" "$1/var/cache/uv"
+trap 'umount "$1/var/cache/uv"; rmdir "$1/var/cache/uv"' EXIT
+in_rootfs() { chroot "$ROOTFS_DIR" env UV_CACHE_DIR=/var/cache/uv UV_LINK_MODE=copy "$@"; }
+
+# keystone-engine (the ARM kernel's assembler) has no aarch64 wheel on PyPI,
+# and its setup.py tags the wheel it builds manylinux1_aarch64, a tag that
+# doesn't exist and uv rightly refuses. Build it once (pip: legacy setup.py),
+# retag it linux_aarch64 (a locally built wheel) and keep it in the cache.
+wheels=/var/cache/uv/otsci-wheels
+if ! ls "$1$wheels"/keystone_engine-0.9.2-*-linux_aarch64.whl >/dev/null 2>&1; then
+    in_rootfs sh -ec "
+        pip3 wheel -q --no-deps --cache-dir /var/cache/uv/pip -w /tmp/kw keystone-engine==0.9.2
+        uv tool run --from wheel wheel tags --remove --platform-tag linux_aarch64 /tmp/kw/keystone_engine-0.9.2-*.whl
+        mkdir -p $wheels && mv /tmp/kw/*-linux_aarch64.whl $wheels/ && rm -rf /tmp/kw"
+fi
+
+# --system --break-system-packages: into /usr/local, for /usr/bin/python3
+install -m 0644 "${LAYER_DOTD}/requirements.txt" "$1/tmp/otsci-requirements.txt"
+in_rootfs uv pip install --system --break-system-packages --find-links "$wheels" \
+    -r /tmp/otsci-requirements.txt
+rm -f "$1/tmp/otsci-requirements.txt"
+chroot "$1" python3 -m arm_kernel.install
+
+# Installed after the packages, whose jupyter-lab script it replaces
+install_tree "${OS_DIR}/otsci/02-jupyter/files"

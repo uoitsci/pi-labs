@@ -1,0 +1,14 @@
+# OTU Science lab netboot root (NFS root + RAM overlay, LDAP users, SSHFS homes)
+#   make netboot   ->  work volume: image-otsci-netboot-*/otsci-netboot.tar.zst
+# Unpack on the server at nfs_path (must match its /etc/exports).
+include:
+  file: otsci-common.yaml
+
+image:
+  layer: otsci-image-netboot
+  name: otsci-netboot
+  nfs_server: 172.16.64.171
+  nfs_path: /srv/otsci/netboot
+
+layer:
+  otsci_netboot: otsci-netboot

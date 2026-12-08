@@ -1,0 +1,9 @@
+# Installed with uv into /usr/local (system Python, so our launcher and the
+# Debian-packaged GPIO libraries see each other). Same list as the pi-gen
+# build's ../../../otsci/02-jupyter/01-run-chroot.sh.
+adafruit-circuitpython-ht16k33
+adafruit-blinka
+adafruit-platformdetect
+jupyterlab
+arm-jupyter-kernel
+nbgitpuller

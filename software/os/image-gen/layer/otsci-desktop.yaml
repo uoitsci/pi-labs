@@ -1,0 +1,24 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-desktop
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: Raspberry Pi desktop (Wayland/labwc core only: no office,
+#  media, graphics or camera bundles), Firefox and Chromium, Ontario Tech
+#  branding, US keyboard in the session and greeter. Runs ../otsci/01-desktop.
+# X-Env-Layer-Requires: otsci-system
+# METAEND
+---
+mmdebstrap:
+  packages:
+    - rpd-wayland-core
+    - pixtrix-theme
+    - pixtrix-icons
+    - fonts-nunito-sans
+    - fonts-liberation2
+    - rpd-wallpaper
+    - firefox
+    - rpi-firefox-mods
+    - chromium
+    - rpi-chromium-mods
+  customize-hooks:
+    - chroot $1 systemctl set-default graphical.target

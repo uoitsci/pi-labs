@@ -42,3 +42,9 @@ class TestRemovedPackages:
     def test_geany_removed(self, dpkg):
         """Geany editor should be removed."""
         assert dpkg.is_not_installed("geany"), "geany should be removed"
+
+
+def test_dpkg_safe_io(rootfs):
+    """The build's force-unsafe-io must not ship (power cuts during upgrades)."""
+    for conf in (rootfs / "etc/dpkg/dpkg.cfg.d").glob("*"):
+        assert "force-unsafe-io" not in conf.read_text().split(), conf

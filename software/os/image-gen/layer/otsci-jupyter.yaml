@@ -1,0 +1,15 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-jupyter
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: JupyterLab, the lab libraries and the ARM assembly kernel
+#  (into /usr/local), our jupyter-lab launcher that repairs notebooks a
+#  power cut left half-saved. Packages installed with uv (shipped).
+# X-Env-Layer-Requires: otsci-desktop
+# METAEND
+---
+mmdebstrap:
+  packages:
+    # unicorn (the ARM kernel's emulator) still imports distutils, which
+    # Python 3.12+ only has through setuptools
+    - python3-setuptools

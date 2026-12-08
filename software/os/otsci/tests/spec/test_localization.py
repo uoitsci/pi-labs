@@ -35,7 +35,11 @@ def test_locale_generated(etc: Path, rootfs: Path):
 
 
 def test_timezone(etc: Path):
-    assert (etc / "timezone").read_text().strip() == "America/Toronto"
+    # /etc/localtime is the source of truth; Trixie's tzdata no longer writes
+    # /etc/timezone (pi-gen still does)
+    timezone = etc / "timezone"
+    if timezone.exists():
+        assert timezone.read_text().strip() == "America/Toronto"
     assert str((etc / "localtime").readlink()).endswith("zoneinfo/America/Toronto")
 
 

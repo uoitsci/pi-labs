@@ -1,0 +1,20 @@
+# OTU Science SD card / USB image (TA kits, standalone use)
+#   make sd   ->  work volume: image-otsci-*/otsci.img
+# The root is found by label at boot (/dev/disk/by-slot/system), so the same
+# image boots from an SD card or a USB drive.
+include:
+  file: otsci-common.yaml
+
+device:
+  user1: science
+  # Password "science" (shared, as on the pi-gen image). rpi-image-gen's policy
+  # rejects it in plain text (needs 8+ chars, mixed case, digit, symbol), so
+  # it is given pre-hashed: openssl passwd -6 science
+  user1passhash: '$6$BuZPgYnf.iUh5VfK$.43LidjUZt2g4pBkJr76RNNsTkNLQqmrmcWziuG8Dn3d2t6hg172pPsw9cwX7Kies0dtmRORXRBan4hjyqig./'
+  user1sudo: nopasswd
+
+image:
+  layer: image-rpios
+  name: otsci
+  boot_part_size: 512M
+  root_part_size: 150%

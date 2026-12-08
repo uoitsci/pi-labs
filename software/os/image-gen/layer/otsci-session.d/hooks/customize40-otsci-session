@@ -1,0 +1,4 @@
+#!/bin/bash
+# otsci-session ($1 is the rootfs)
+set -eu
+"${LAYER_DIR}/../lib/run-pigen-stage.sh" "$1" "${LAYER_DIR}/../../otsci/03-session"
