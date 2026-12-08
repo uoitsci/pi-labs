@@ -22,6 +22,8 @@ LABS_REPO = "https://github.com/uoitsci/pi-notebooks"
 LABS_BRANCH = "main"
 LABS_DIR = "pi-notebooks"
 PULL_TIMEOUT = 90          # seconds; a stalled network must not hang the login
+NETWORK_WAIT = 30          # seconds to wait for the network at login (it can come
+                           # up after the desktop: 9 s later on an SD-booted Pi 500)
 # jupyter_server's atomic_writing copies the old file to ".~<name>", rewrites
 # <name> in place, then deletes the copy. Power lost in between leaves both.
 # A copy younger than this may belong to a save still in progress (on another
@@ -82,7 +84,19 @@ def recover_notebooks(root, now=None, log=print):
     return restored
 
 
+def wait_for_network():
+    """At login the network may still be coming up; without it the pull fails
+    and the labs are missing. Wait for NetworkManager to report a connection
+    (at most NETWORK_WAIT seconds; immediate on netboot, whose root is on the
+    network)."""
+    try:
+        subprocess.run(["nm-online", "-q", "-t", str(NETWORK_WAIT)], timeout=NETWORK_WAIT + 5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def pull_labs():
+    wait_for_network()
     try:
         result = subprocess.run(["gitpuller", LABS_REPO, LABS_BRANCH, LABS_DIR],
                                 capture_output=True, text=True, timeout=PULL_TIMEOUT)

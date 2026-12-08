@@ -10,6 +10,9 @@ ConditionVirtualization=!container
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# growpart's temporary files: /tmp's own mount (tmp.mount) can come up over it
+# while this early unit runs, taking growpart's directory away
+Environment=TMPDIR=/run
 # growpart (online, keeps the disk ID the PARTUUIDs depend on); exit 1 is
 # NOCHANGE, already full size. systemd-growfs-root then grows the file system.
 ExecStart=/bin/sh -c 'dev=$(findmnt -no SOURCE /); growpart "/dev/$(lsblk -dno PKNAME "$dev")" "$(cat /sys/class/block/$${dev#/dev/}/partition)" || [ $? -eq 1 ]'
