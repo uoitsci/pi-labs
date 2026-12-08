@@ -73,10 +73,7 @@ CONTAINER_IMAGE ?= otsci-rig
 VOL ?= otsci-rig-work
 # --hostname: the image's own (its /etc/hosts maps it), so package scripts that look
 # up the build host's name inside the chroot don't wait on DNS timeouts
-# --dns: uv is a static musl binary, and musl's resolver gets no answers from the
-# Podman VM's DNS forwarder (192.168.127.1); override if public DNS is blocked.
-CONTAINER_DNS ?= 1.1.1.1
-CONTAINER_RUN = $(CONTAINER) run --rm --privileged --hostname otsci --dns $(CONTAINER_DNS) \
+CONTAINER_RUN = $(CONTAINER) run --rm --privileged --hostname otsci \
 	-v "$(OS_DIR)":/os \
 	-v $(VOL):/work \
 	$(CONTAINER_IMAGE)

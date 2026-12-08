@@ -8,16 +8,14 @@ ROOTFS_DIR=$1
 
 # --- Campus network -------------------------------------------------------------
 echo "${IGconf_lab_server}            piserver" | append_once /etc/hosts piserver
-# Campus DNS (pi-gen: the kernel's ip=dhcp configured the interface but not
-# resolv.conf; kept as is, to be revisited with the initramfs's NetworkManager)
+# Campus DNS, in case NetworkManager doesn't write the DHCP servers here when it
+# takes over the interface the initramfs brought up (to check on a Pi). pi-gen's
+# kernel ip=dhcp never set resolv.conf, so there this was the only setting.
 rm -f "$1/etc/resolv.conf"
 printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
 
-# --- Read-only root -----------------------------------------------------------------
-chroot "$1" systemctl disable systemd-random-seed.service
-rm -f "$1/usr/lib/tmpfiles.d/dbus.conf" "$1/usr/lib/tmpfiles.d/debian.conf"
-sed -i 's@^L /var/lock @#L /var/lock @' "$1/usr/lib/tmpfiles.d/legacy.conf"
-# No log rotation on a RAM overlay
+# --- RAM overlay root ---------------------------------------------------------------
+# No log rotation: logs are lost at each power-off anyway
 chroot "$1" apt-get purge -y -q logrotate
 
 # --- Per-client identity ------------------------------------------------------------
@@ -27,9 +25,9 @@ mkdir -p "$1/var/lib/dbus"
 ln -sf /etc/machine-id "$1/var/lib/dbus/machine-id"
 
 # --- Login: LDAP users ----------------------------------------------------------------
-# No local accounts: drop the device layer's user and its sudo rule
+# No local accounts: drop the user rpi-image-gen's device layer always creates
+# (user1, with no sudo rule: user1sudo is left at none here)
 chroot "$1" userdel -r "${IGconf_device_user1}"
-rm -f "$1"/etc/sudoers.d/010_rpi-*passwd
 if [ -f "$1/etc/lightdm/lightdm.conf" ]; then
     ini_add /etc/lightdm/lightdm.conf LightDM user-authority-in-system-dir true
     ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true

@@ -18,10 +18,6 @@ RUN apt-get -y update && \
         python3-pytest systemd-container procps fatrace \
     && rm -rf /var/lib/apt/lists/*
 
-# uv (static binary, pinned): installed into the image by otsci-jupyter, which
-# uses it to install the Python packages
-COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /usr/local/bin/
-
 # software/os is bind-mounted at /os; the rpi-image-gen work root is a volume
 # at /work so it lives on a Linux filesystem.
 WORKDIR /os/image-gen

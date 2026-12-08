@@ -1,0 +1,6 @@
+# uv, shipped in the image (/usr/local/bin) and used to install the Python
+# packages: the glibc build (the static musl one gets no DNS answers through
+# some resolvers, e.g. Podman's VM). Fetched and checked by rpi-image-gen's vfetch
+# (cached in IGconf_sys_cachedir). To update: new version in both places and
+# the release's .sha256.
+uv-0.13.13-aarch64-unknown-linux-gnu.tar.gz sha256:0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-gnu.tar.gz

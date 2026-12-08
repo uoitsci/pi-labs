@@ -5,7 +5,12 @@
 set -eu
 ROOTFS_DIR=$1
 
-install -m 0755 -o root -g root /usr/local/bin/uv /usr/local/bin/uvx "$1/usr/local/bin/"
+# uv (pinned and checked: uv.fetch)
+uvtar=$(mktemp -d)
+vfetch "${LAYER_DOTD}/uv.fetch" "$uvtar/uv.tar.gz"
+tar -xzf "$uvtar/uv.tar.gz" -C "$uvtar" --strip-components=1
+install -m 0755 -o root -g root "$uvtar/uv" "$uvtar/uvx" "$1/usr/local/bin/"
+rm -rf "$uvtar"
 
 # uv's cache (downloads, built wheels) persists across builds in the work volume
 cache="${IGconf_sys_cachedir:?}/uv"

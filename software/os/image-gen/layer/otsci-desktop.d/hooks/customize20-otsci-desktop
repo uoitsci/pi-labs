@@ -28,15 +28,10 @@ ini_add /etc/xdg/wf-panel-pi/wf-panel-pi.ini clock time_format '%-I:%M %p'
 # that rather than reading mimeapps.list
 chroot "$1" update-alternatives --set x-www-browser /usr/bin/chromium
 
-# Graphical login without autologin (raspi-config do_boot_behaviour B3)
-sed -i 's/^autologin-user=/#autologin-user=/' "$1/etc/lightdm/lightdm.conf"
-# Show kernel messages instead of the Plymouth splash (rpd-common pulls it in)
-chroot "$1" systemctl mask plymouth-start.service plymouth-read-write.service \
-    plymouth-quit.service plymouth-quit-wait.service
-
 # labwc doesn't read /etc/default/keyboard: it takes XKB_DEFAULT_* from its
 # environment files (session default, greeter, per-user copies), which
-# Raspberry Pi OS ships with UK values.
+# Raspberry Pi OS ships with UK values. raspi-config's update_labwc_keyboard
+# does the same for one user and the greeter, but not the session default.
 . "$1/etc/default/keyboard"
 for env_file in "$1"/etc/xdg/labwc/environment "$1"/etc/xdg/labwc-greeter/environment \
                 "$1"/home/*/.config/labwc/environment "$1"/etc/skel/.config/labwc/environment; do

@@ -4,7 +4,8 @@ set -eu
 ROOTFS_DIR=$1
 . "${LAYER_DIR}/../lib/conf.sh"
 
-# The device layer writes its sudo rule with the default umask; sudoers.d is 0440
+# rpi-image-gen's mkuser writes user1's sudo rule with the default umask (its
+# build-user layer does chmod 440 on its own rule); sudoers.d files are 0440
 find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
 
 # /usr/share/dict/words: Canadian English
@@ -12,10 +13,9 @@ chroot "$1" select-default-wordlist --set-default='^canadian'
 chroot "$1" readlink -f /usr/share/dict/words | grep -q canadian-english
 
 # Default locale: Canadian English. rpi-image-gen's locale layer generates the
-# locale (IGconf_locale_default) but deliberately sets LANG=C.UTF-8, LANGUAGE=C.
-for f in /etc/default/locale /etc/locale.conf; do
-    printf 'LANG=%s\n' "${IGconf_locale_default}" > "$1$f"
-done
+# locale (IGconf_locale_default) but deliberately sets LANG=C.UTF-8, LANGUAGE=C
+# (/etc/locale.conf; /etc/default/locale links to it). LANGUAGE alone: unset it.
+chroot "$1" update-locale LANG="${IGconf_locale_default}" LANGUAGE
 
 # lgpio needs a writable working directory (https://github.com/joan2937/lg/issues/12).
 # bash.bashrc covers interactive shells, /etc/environment PAM sessions (Jupyter kernels).
