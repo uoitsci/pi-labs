@@ -17,6 +17,11 @@ mmdebstrap:
     - fonts-liberation2
     - rpd-wallpaper
     - gui-screenshot          # Print key (labwc rc.xml); pulls grim, slurp
+    # A few desktop utilities from rpd-utilities: a plain text editor, a task
+    # manager to kill a stuck program (2 GB RAM), a calculator with bin/hex
+    - mousepad
+    - lxtask
+    - galculator
     - chromium
     - rpi-chromium-mods
   customize-hooks:

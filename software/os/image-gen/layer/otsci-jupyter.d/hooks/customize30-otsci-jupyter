@@ -37,6 +37,9 @@ in_rootfs uv pip install --system --break-system-packages --find-links "$wheels"
     -r /tmp/otsci-requirements.txt
 rm -f "$1/tmp/otsci-requirements.txt"
 chroot "$1" python3 -m arm_kernel.install
+# The jupyterlab wheel ships its own menu entry (in a terminal, in both the
+# Programming and Education menus); ours in the overlay replaces it
+rm -f "$1/usr/local/share/applications/jupyterlab.desktop"
 
 # Our launcher (repairs notebooks a power cut left half-saved, pulls the labs,
 # starts JupyterLab) replaces the packages' jupyter-lab script, so it goes in

@@ -14,3 +14,7 @@ pip3 install --break-system-packages --ignore-installed \
     nbgitpuller
 
 python3 -m arm_kernel.install
+
+# The jupyterlab wheel ships its own menu entry (in a terminal, in both the
+# Programming and Education menus); ours in files/ replaces it
+rm -f /usr/local/share/applications/jupyterlab.desktop

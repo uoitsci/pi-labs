@@ -67,6 +67,9 @@ mmdebstrap:
     - idle
     - vim
     - git
+    - man-db
+    - manpages
+    - manpages-dev            # C library pages: man 3 printf
     # Everyday command line
     - less
     - bash-completion

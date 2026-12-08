@@ -197,10 +197,11 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | SD/USB image | 4.5 GB raw (3.3 GB allocated; 866 MB zstd); 2.5 GB rootfs, 932 packages | — |
 | Initramfs (dracut) | netboot 33 MB, SD 20 MB (22 MB with initramfs-tools) | — |
 
-Tests (shared `../otsci/tests`): spec SD 70 passed, 10 skipped (netboot-only,
-Firefox-only, other root forms); netboot 74 passed, 6 skipped; boot (nspawn,
-SD rootfs) 37 passed. The same spec tests still pass on pi-gen's trees
-(70/10, 74/6). The SD image's command line, fstab and MBR disk signature agree
+Tests (shared `../otsci/tests`): spec SD 78 passed, 9 skipped (netboot-only,
+Firefox-only, other root forms); netboot 80 passed, 7 skipped; boot (nspawn,
+SD rootfs) 37 passed. pi-gen's trees passed the earlier spec tests (70/10,
+74/6); not rebuilt since the one-JupyterLab-menu-entry and desktop-utilities
+tests were added. The SD image's command line, fstab and MBR disk signature agree
 on the PARTUUIDs.
 `spec/test_initramfs.py` reads the built initramfs itself (nspawn never uses
 it): udev's by-partuuid rules on SD, NetworkManager, NFS and the overlay hook

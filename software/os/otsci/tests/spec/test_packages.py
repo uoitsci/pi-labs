@@ -11,6 +11,11 @@ class TestRequiredPackages:
             "idle",
             "vim",
             "cmake",
+            "mousepad",
+            "lxtask",
+            "galculator",
+            "man-db",
+            "manpages-dev",
         ],
     )
     def test_package_installed(self, dpkg, package: str):

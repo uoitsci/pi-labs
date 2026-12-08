@@ -83,6 +83,15 @@ def test_jupyterlab_autostart_and_menu(etc: Path, rootfs: Path):
         assert "Exec=jupyter-lab" in entry.read_text().splitlines()
 
 
+def test_one_jupyterlab_menu_entry(rootfs: Path):
+    """Only our menu entry: not also the one the jupyterlab wheel ships."""
+    entries = [p for d in ("usr/share/applications", "usr/local/share/applications")
+               for p in (rootfs / d).glob("*.desktop")
+               if "Name=JupyterLab" in p.read_text().splitlines()
+               and "NoDisplay=true" not in p.read_text().splitlines()]
+    assert [p.name for p in entries] == ["otsci-jupyterlab.desktop"], entries
+
+
 def test_launcher_recovers_notebooks(rootfs: Path):
     text = (rootfs / "usr/local/bin/jupyter-lab").read_text()
     assert "def recover_notebooks" in text and "recover_notebooks(os.getcwd())" in text
