@@ -28,9 +28,11 @@ endif
 APT_CACHE := $(WORK)/apt-cache
 
 # $(1): config name, $(2): build dir under $(WORK)
+# TMPDIR on the work filesystem: genimage copies the whole rootfs there, which
+# is a near-free reflink on the same XFS/Btrfs volume.
 define rig_build
-	mkdir -p "$(WORK)/$(2)" "$(APT_CACHE)"
-	cd "$(RIG)" && ./rpi-image-gen build -S "$(HERE)" -c "$(HERE)/config/$(1).yaml" \
+	mkdir -p "$(WORK)/$(2)" "$(APT_CACHE)" "$(WORK)/tmp"
+	cd "$(RIG)" && TMPDIR="$(WORK)/tmp" ./rpi-image-gen build -S "$(HERE)" -c "$(HERE)/config/$(1).yaml" \
 		-B "$(WORK)/$(2)" -- IGconf_sys_apt_cachedir="$(APT_CACHE)" IGconf_sys_cachedir="$(WORK)/cache"
 endef
 

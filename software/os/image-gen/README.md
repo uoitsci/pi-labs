@@ -96,3 +96,39 @@ shipping files to edit.
   on DNS timeouts.
 - dpkg runs with `force-unsafe-io` during the build (removed from the image;
   spec test `test_dpkg_safe_io`).
+
+## Spike results (2026-12-08)
+
+| | rpi-image-gen | pi-gen |
+|---|---|---|
+| Netboot root filesystem | 2.8 GB, 942 packages | 5.6 GB, 1659 packages |
+| Netboot tarball (zstd) | 1.0 GB | — |
+| SD/USB image | 4.7 GB raw (3.6 GB allocated) | — |
+
+Tests (shared `../otsci/tests`): spec SD 72 passed, 6 skipped (netboot-only), netboot 76 passed, 2 skipped; boot
+(nspawn, SD rootfs) 37 passed. Netboot is checked by the spec tests and by
+inspecting the initramfs (NFS mount and overlayroot present) and
+`cmdline.txt`; it has **not** been booted on a Pi yet.
+
+## Open decisions
+
+Simplifications the spike suggests, not made yet:
+
+1. **One browser.** Firefox and Chromium are both installed; dropping Chromium
+   saves about 380 MB of root filesystem and one browser to keep configured.
+2. **dracut instead of initramfs-tools + overlayroot.** dracut mounts NFSv4
+   natively and `systemd.volatile=overlay` gives the same throw-away root
+   writes, which would replace overlayroot and our `zz-nfs4` initramfs hook.
+3. **One root filesystem for SD and netboot.** They differ only in the kernel
+   command line and where users come from (local `science` vs LDAP); a single
+   build with both could serve both.
+4. **The `science` password** fails rpi-image-gen's password policy, so the SD
+   config carries its hash (`config/otsci-sd.yaml`). Fine for a lab kiosk
+   account, but it is a choice.
+5. **NFS export path** is now `/srv/otsci/netboot`; the server's exports would
+   need to match (or set `nfs_path`).
+6. **Pi 5 only** (16 KiB ext4 blocks on the SD image); fine while the labs are
+   all Pi 5s.
+7. **Desktop is `rpd-wayland-core`** plus the screenshot tool: no
+   rpd-applications/developer/utilities/graphics bundles. Anything students
+   miss gets added to `layer/otsci-desktop.yaml`.

@@ -16,6 +16,7 @@ mmdebstrap:
     - fonts-nunito-sans
     - fonts-liberation2
     - rpd-wallpaper
+    - gui-screenshot          # Print key (labwc rc.xml); pulls grim, slurp
     - firefox
     - rpi-firefox-mods
     - chromium
