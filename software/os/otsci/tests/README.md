@@ -1,46 +1,37 @@
 # OTSCI Image Test Suite
 
-Two-tier testing for OTSCI Raspberry Pi images.
-
-## Quick Start
+Three tiers. The first two run on any build host with no hardware; run them
+from `software/os`:
 
 ```bash
-# Install dependencies
-cd otsci/tests
-uv sync
-
-# Run spec tests only (no hardware needed)
-uv run pytest spec --rootfs-path=/path/to/rootfs -v
-
-# Run functional tests (requires booted Pi)
-uv run pytest functional --test-pi-ip=192.168.1.100 -v
-
-# Full test suite with hardware
-uv run ./run_full_test.py \
-    --rootfs /path/to/rootfs \
-    --test-pi-ip 192.168.1.100 \
-    --poe-switch switch.local --poe-port 1/12 \
-    --uart-device /dev/ttyACM0 \
-    --hdmi-device /dev/video0 \
-    --hid-host pizero.local
+make spec        # Tier 1: static checks on the built rootfs trees
+make boot-test   # Tier 2: boot the standalone rootfs with systemd-nspawn
+make trace       # which files the booted system actually opens
 ```
 
-## Test Tiers
+(`make container-spec` etc. on macOS; see `software/os/docs/building.md`.)
 
-### Tier 1: Spec Tests (Pre-boot)
+## Tier 1: Spec Tests (`spec/`)
 
-Fast file-based validation. No hardware required - just mount the rootfs.
+Fast file-based validation of a rootfs: boot config, packages, pip packages,
+JupyterLab launcher, sudoers/environment, keyboard, localization (including a
+scan of every config file for UK defaults), desktop, EEPROM, netboot.
 
-- `test_boot_config.py` - cmdline.txt, config.txt, Plymouth
-- `test_packages.py` - APT packages installed/removed
-- `test_pip_packages.py` - Python packages
-- `test_jupyterlab.py` - JupyterLab wrapper script
-- `test_user_config.py` - sudoers, environment variables
-- `test_keyboard.py` - Wayfire/labwc keyboard settings
-- `test_desktop.py` - Wallpapers, greeter
-- `test_eeprom.py` - EEPROM update files
+## Tier 2: Boot Tests (`boot/`)
 
-### Tier 2: Functional Tests (Post-boot)
+Boot the standalone rootfs in a container and test the running system: login
+environment and locale, timezone, Canadian dictionary, the labwc desktop
+session (with a screenshot in `artifacts/`), greeter keyboard, JupyterLab with
+both kernels, and Labs 01 and 10 executed end to end.
+
+## Tier 3: Hardware Tests (`functional/`, `run_full_test.py`) - UNFINISHED
+
+**Incomplete and never run against real hardware.** Kept as a starting point
+for hardware-in-the-loop testing (PiKVM, PoE power control, UART, HDMI
+capture). Expect to debug it before trusting a result. Most of what it checks
+is now covered by the boot tests above.
+
+### Planned checks
 
 Hardware-in-the-loop testing. Requires booted Pi with SSH access.
 
