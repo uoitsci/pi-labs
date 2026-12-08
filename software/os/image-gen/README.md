@@ -87,8 +87,11 @@ Layer variables, set in the config files (defaults in the layers' headers;
   `layer/otsci-system.d/for/linux-base/cmdline.d/50-otsci` (`-quiet -splash`,
   `plymouth.enable=0`, HDMI mode), `.../config.txt.d/50-otsci` (I2C, no rainbow splash),
   `layer/otsci-netboot.d/for/rpi-boot-firmware/config.txt.d/60-otsci-netboot`.
-- **SD/USB image** finds its root by label (`/dev/disk/by-slot/system`), so one
-  image boots from an SD card or a USB drive. ext4 has 16 KiB blocks (the Pi 5
+- **SD/USB image** finds its root and boot partitions by PARTUUID
+  (`devid_scheme: partuuid`, as on Raspberry Pi OS), so one image boots from an
+  SD card or a USB drive. The layout's default, by-slot, would not boot from
+  USB: rpi-storage-binder's `rpi-bootdev-tag` only knows the SD/eMMC and NVMe
+  boot modes, so nothing would name the root. ext4 has 16 KiB blocks (the Pi 5
   kernel's page size): **Pi 5 only**.
 - **Netboot** has no disk image: `image/netboot` puts
   `root=nfs4:<server>:<path> ip=dhcp rootovl` on the kernel command line and
@@ -147,18 +150,19 @@ Layer variables, set in the config files (defaults in the layers' headers;
   Debian, so builds run as root in a privileged container.
 - The container's hostname is the image's, and `otsci-system` maps it in
   `/etc/hosts` before packages install: otherwise nslcd's and sudo's lookups wait
-  on DNS timeouts.
+  on DNS timeouts (an unknown name takes 16 s to fail through the VM's DNS).
 - dpkg runs with `force-unsafe-io` during the build (mmdebstrap `dpkgopts`;
   removed from the image, spec test `test_dpkg_safe_io`).
 
 ## Workarounds for rpi-image-gen and packages
 
 Each was checked against the upstream sources (2026-12-08); all are small and
-commented where they are.
+commented where they are. The desktop edits (pcmanfm, pi-greeter, panel,
+labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 
 | Workaround | Why | Upstream fix |
 |---|---|---|
-| `image/sd` copy of `image-rpios` | hardcodes initramfs-tools | drop that line: the kernel's `initramfs-tools \| linux-initramfs-tool` dependency still picks it by default |
+| `image/sd` copy of `image-rpios` (BSD-3-Clause: its `LICENSE` copied with it) | hardcodes initramfs-tools | drop that line: the kernel's `initramfs-tools \| linux-initramfs-tool` dependency still picks it by default |
 | `plymouth-update-initrd` diverted | calls `update-initramfs` unconditionally; trixie's dracut has none | dracut 107+ (forky) |
 | sudoers.d `chmod 0440` (`otsci-system`) | `bin/mkuser` writes it with the default umask | `chmod 0440` in mkuser |
 | `user1passhash` for `science` | the password policy rejects the shared password | none needed (supported variable) |
@@ -168,6 +172,7 @@ commented where they are.
 | keystone-engine built with pip, retagged | no aarch64 wheel; its `manylinux1_aarch64` tag is invalid | none (unmaintained since 2020) |
 | our netboot tarball (postimage) | an mmdebstrap tarball target is packed before `cmdline.txt`/`config.txt` exist | — |
 | initramfs `chmod 0644` (netboot tarball) | dracut writes it 0600; the server's TFTP must read it | — |
+| `lightdm.conf` edits on netboot (hide users, Xauthority) | `lightdm.conf` is read after every `lightdm.conf.d` drop-in, so a drop-in can't override it | — |
 | static `resolv.conf` on netboot | fallback until NetworkManager writes DHCP's (check on a Pi) | — |
 
 ## Spike results (2026-12-08)
@@ -179,12 +184,14 @@ commented where they are.
 | SD/USB image | 4.5 GB raw (3.3 GB allocated; 866 MB zstd); 2.5 GB rootfs, 932 packages | — |
 | Initramfs (dracut) | netboot 33 MB, SD 20 MB (22 MB with initramfs-tools) | — |
 
-Tests (shared `../otsci/tests`): spec SD 70 passed, 9 skipped (netboot-only,
-Firefox-only); netboot 74 passed, 5 skipped; boot (nspawn, SD rootfs) 37
-passed. The same spec tests still pass on pi-gen's trees (70/9, 74/5).
+Tests (shared `../otsci/tests`): spec SD 70 passed, 10 skipped (netboot-only,
+Firefox-only, other root forms); netboot 74 passed, 6 skipped; boot (nspawn,
+SD rootfs) 37 passed. The same spec tests still pass on pi-gen's trees
+(70/10, 74/6). The SD image's command line, fstab and MBR disk signature agree
+on the PARTUUIDs.
 `spec/test_initramfs.py` reads the built initramfs itself (nspawn never uses
-it): the root-by-slot udev rules and `rpi-bootdev-tag` on SD, NetworkManager,
-NFS and the overlay hook on netboot. SD, USB and NVMe drivers and ext4 are
+it): udev's by-partuuid rules on SD, NetworkManager, NFS and the overlay hook
+on netboot. Neither initramfs has run yet. SD, USB and NVMe drivers and ext4 are
 built into the Pi 5 kernel, so the SD image's initramfs needs no modules for a
 USB root.
 
@@ -194,7 +201,8 @@ USB root.
   NetworkManager in the running system keeps the interface the root is on
   (the initramfs's NetworkManager hands it over);
 - netboot: `/etc/resolv.conf` has the campus DNS servers after boot;
-- SD and USB: the dracut initramfs finds the root by label;
+- SD and USB: the dracut initramfs finds the root by PARTUUID, from both;
+- Plymouth stays off (`plymouth.enable=0`; nspawn never starts it);
 - Chromium with a real lab notebook on a 2 GB Pi.
 
 ## Decisions

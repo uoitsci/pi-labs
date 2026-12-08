@@ -52,8 +52,9 @@ PLYMOUTH_UNITS = ("plymouth-start.service", "plymouth-read-write.service",
 
 def test_plymouth_disabled(boot_firmware: Path, etc: Path):
     """Plymouth never starts (kernel messages instead of a splash): turned off
-    on the kernel command line (its units are conditioned on it), or its
-    units masked."""
+    on the kernel command line (plymouth-start.service, the daemon, is
+    conditioned on it; the other units only run client commands that do
+    nothing without it), or its units masked."""
     if "plymouth.enable=0" in (boot_firmware / "cmdline.txt").read_text().split():
         return
     for unit in PLYMOUTH_UNITS:

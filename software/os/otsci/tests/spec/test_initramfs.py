@@ -2,6 +2,7 @@
 
 Read from the built image itself: boot tests run the rootfs in a container,
 which never uses the initramfs, so this is the only check short of hardware."""
+import re
 from pathlib import Path
 
 import pytest
@@ -39,10 +40,20 @@ def test_root_by_slot(root_arg, initramfs):
     root partition /dev/disk/by-slot/system (rpi-storage-binder, image layout)."""
     if not root_arg.startswith("/dev/disk/by-slot/"):
         pytest.skip(f"root={root_arg}")
-    missing = has(initramfs, "usr/bin/rpi-bootdev-tag",
+    missing = has(initramfs, "usr/bin/rpi-bootdev-tag", "usr/bin/od",
                   "etc/udev/rules.d/99-rpi-00-bootdev.rules",
                   "etc/udev/rules.d/99-rpi-05-image.rules")
     assert not missing, missing
+
+
+def test_root_by_partuuid(root_arg, initramfs):
+    """SD/USB image: root by PARTUUID (any boot medium), resolved by udev's
+    by-partuuid links in the initramfs; the disk signature's partition 2."""
+    if not root_arg.startswith("PARTUUID="):
+        pytest.skip(f"root={root_arg}")
+    assert re.fullmatch(r"PARTUUID=[0-9a-f]{8}-02", root_arg), root_arg
+    rules = [f for f in initramfs if f.endswith("rules.d/60-persistent-storage.rules")]
+    assert rules, "udev's by-partuuid rules not in the initramfs"
 
 
 def test_root_nfs_dracut(root_arg, initramfs):

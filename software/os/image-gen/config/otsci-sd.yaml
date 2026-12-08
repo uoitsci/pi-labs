@@ -1,7 +1,9 @@
 # OTU Science SD card / USB image (TA kits, standalone use)
 #   make sd   ->  work volume: image-otsci-*/otsci.img
-# The root is found by label at boot (/dev/disk/by-slot/system), so the same
-# image boots from an SD card or a USB drive.
+# Root and boot are found by PARTUUID (as on Raspberry Pi OS), so the same image
+# boots from an SD card or a USB drive. The layout's default, by-slot, only
+# names partitions on the device the bootloader reports, and rpi-storage-binder
+# only knows SD/eMMC and NVMe boot modes, not USB.
 include:
   file: otsci-common.yaml
 
@@ -17,4 +19,5 @@ image:
   layer: otsci-image-sd
   name: otsci
   boot_part_size: 512M
+  devid_scheme: partuuid
   root_part_size: 150%
