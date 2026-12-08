@@ -60,6 +60,19 @@ fragments, hooks in `<layer>.d/hooks/` for what's left (edits to stock files
 that have no drop-in point). The files started as copies of the pi-gen
 stages' (`../otsci`, `../piserver`), which pi-gen still uses.
 
+## Site settings
+
+Layer variables, set in the config files (defaults in the layers' headers;
+`rpi-image-gen layer --describe <layer>` lists them):
+
+| Variable | Where | Default |
+|---|---|---|
+| `lab: server` | `otsci-netboot` | `172.16.192.138` (piserver: LDAP, SSHFS homes) |
+| `lab: ldap_base` | `otsci-netboot` | `dc=raspberrypi,dc=local` |
+| `lab: dns` | `otsci-netboot` | `205.211.180.196 205.211.181.196` |
+| `image: nfs_server`, `nfs_path` | `image/netboot` | `172.16.64.171`, `/srv/otsci/netboot` |
+| `otsci: eeprom_boot_order` | `otsci-system` | `0xf721` (network, SD, USB) |
+
 ## What differs from the pi-gen image
 
 - **Base.** Minimal Debian Trixie with the Raspberry Pi archive, plus only what
