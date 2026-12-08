@@ -70,3 +70,12 @@ def test_machine_id_empty(etc: Path):
     assert (etc / "machine-id").read_text() == ""
     dbus = etc.parent / "var/lib/dbus/machine-id"
     assert not dbus.exists() or (dbus.is_symlink() and os.readlink(dbus) == "/etc/machine-id")
+
+
+def test_root_grows_to_fill_disk(rootfs: Path, is_netboot):
+    """SD/USB image (rpi-image-gen): the root grows to fill the card or drive
+    at boot (growpart, then systemd-growfs-root)."""
+    if is_netboot or not (rootfs / "etc/systemd/system/otsci-growroot.service").exists():
+        pytest.skip("netboot, or pi-gen image")
+    assert (rootfs / "etc/systemd/system/sysinit.target.wants/otsci-growroot.service").is_symlink()
+    assert (rootfs / "usr/bin/growpart").exists()

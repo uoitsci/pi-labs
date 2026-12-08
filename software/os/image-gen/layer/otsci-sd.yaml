@@ -3,15 +3,14 @@
 # X-Env-Layer-Category: otsci
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Desc: SD card / USB image (TA kits): the root fills the card or
-#  drive. The initramfs grows the root partition to the end of the disk
-#  (dracut module otsci-growroot, as Raspberry Pi OS's initramfs-tools
-#  resize_early does), and on the first boot Raspberry Pi's rpi-resize
-#  service grows the filesystem (systemd-growfs-root).
-# X-Env-Layer-Requires: otsci-dracut
+#  drive. At boot otsci-growroot.service grows the root partition with
+#  growpart (online; nothing to do once it is full size), then
+#  systemd-growfs-root grows the file system. rpi-image-gen's SD layout
+#  doesn't grow the root by itself.
 # METAEND
 ---
 mmdebstrap:
   packages:
-    - parted
+    - cloud-guest-utils   # growpart
   customize-hooks:
-    - $BDEBSTRAP_HOOKS/enable-units "$1" rpi-resize
+    - $BDEBSTRAP_HOOKS/enable-units "$1" otsci-growroot

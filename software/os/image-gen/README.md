@@ -94,12 +94,10 @@ Layer variables, set in the config files (defaults in the layers' headers;
   USB: rpi-storage-binder's `rpi-bootdev-tag` only knows the SD/eMMC and NVMe
   boot modes, so nothing would name the root. ext4 has 16 KiB blocks (the Pi 5
   kernel's page size): **Pi 5 only**.
-- **The SD/USB root fills the card** (`otsci-sd`). Raspberry Pi OS grows it
-  with an initramfs-tools script; for dracut, `otsci-sd` has a small module
-  (`otsci-growroot`) that does the same (`parted resizepart 2` to the end of
-  the disk, before the root is mounted; nothing once it is there), and enables
-  Raspberry Pi's `rpi-resize.service`, which grows the filesystem on the
-  first boot.
+- **The SD/USB root fills the card** (`otsci-sd`): at boot,
+  `otsci-growroot.service` runs `growpart` on the root partition (online,
+  keeps the disk ID), then `systemd-growfs-root` grows the file system.
+  rpi-image-gen's SD layout doesn't grow the root by itself.
 - **No machine ID in either image** (`otsci-system`): each Pi makes its own on
   its first boot (a netboot client at every boot), so no two share one
   (NetworkManager derives the DHCP client ID from it), and the first-boot
