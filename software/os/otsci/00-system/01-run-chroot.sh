@@ -51,7 +51,9 @@ BOOT_ORDER=0xf721
 HDMI_DELAY=0
 DISABLE_HDMI=0
 EOF
-EEPROM_BIN=$(ls -t /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-*.bin | head -1)
+# Newest stable release: by the date in the name (the package gives every file
+# the same mtime); "default" is the channel rpi-eeprom-update compares against
+EEPROM_BIN=$(ls /lib/firmware/raspberrypi/bootloader-2712/default/pieeprom-*.bin | sort | tail -1)
 rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd "$EEPROM_BIN"
 rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
 rm -f /tmp/eeprom-config.txt

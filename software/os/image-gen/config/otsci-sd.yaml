@@ -21,3 +21,7 @@ image:
   boot_part_size: 512M
   devid_scheme: partuuid
   root_part_size: 150%
+
+layer:
+  # The root grows to fill the card or drive (first boot)
+  otsci_sd: otsci-sd

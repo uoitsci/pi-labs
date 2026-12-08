@@ -34,6 +34,11 @@ mmdebstrap:
         | chroot $1 debconf-set-selections
   cleanup-hooks:
     - sed -i '/^force-unsafe-io$/d' "$1/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
+    # No machine ID in the image: each Pi makes its own on its first boot (the
+    # DHCP client ID derives from it), and that boot runs the first-boot units.
+    # dbus reads its own copy first: make it the same file.
+    - ': > "$1/etc/machine-id"'
+    - mkdir -p "$1/var/lib/dbus" && ln -sf /etc/machine-id "$1/var/lib/dbus/machine-id"
   packages:
     # Platform: udev rules and groups for GPIO/I2C/SPI, swap, mDNS (rpi-eeprom
     # and console-setup come from rpi-image-gen's device and locale layers)

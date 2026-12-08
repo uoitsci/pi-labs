@@ -43,6 +43,7 @@ layer/otsci-session.yaml    power-cut hardening
 layer/otsci-netboot.yaml    LDAP users,
                             SSHFS homes, no local account
 layer/otsci-dracut.yaml     dracut as the initramfs generator (both layouts)
+layer/otsci-sd.yaml         SD/USB only: the root grows to fill the card
 image/sd/                   "image" layout for SD/USB: image-rpios with dracut
 image/netboot/              "image" layout for netboot: dracut NFS modules, NFS
                             kernel command line, rootfs tarball (no disk image)
@@ -85,7 +86,7 @@ Layer variables, set in the config files (defaults in the layers' headers;
   terminal) with the Raspberry Pi theme and Chromium.
 - **Boot settings** are fragments, not edits:
   `layer/otsci-system.d/for/linux-base/cmdline.d/50-otsci` (`-quiet -splash`,
-  `plymouth.enable=0`, HDMI mode), `.../config.txt.d/50-otsci` (I2C, no rainbow splash),
+  `plymouth.enable=0`, HDMI 0 forced on at 1080p60), `.../config.txt.d/50-otsci` (I2C, no rainbow splash),
   `layer/otsci-netboot.d/for/rpi-boot-firmware/config.txt.d/60-otsci-netboot`.
 - **SD/USB image** finds its root and boot partitions by PARTUUID
   (`devid_scheme: partuuid`, as on Raspberry Pi OS), so one image boots from an
@@ -93,6 +94,20 @@ Layer variables, set in the config files (defaults in the layers' headers;
   USB: rpi-storage-binder's `rpi-bootdev-tag` only knows the SD/eMMC and NVMe
   boot modes, so nothing would name the root. ext4 has 16 KiB blocks (the Pi 5
   kernel's page size): **Pi 5 only**.
+- **The SD/USB root fills the card** (`otsci-sd`). Raspberry Pi OS grows it
+  with an initramfs-tools script; for dracut, `otsci-sd` has a small module
+  (`otsci-growroot`) that does the same (`parted resizepart 2` to the end of
+  the disk, before the root is mounted; nothing once it is there), and enables
+  Raspberry Pi's `rpi-resize.service`, which grows the filesystem on the
+  first boot.
+- **No machine ID in either image** (`otsci-system`): each Pi makes its own on
+  its first boot (a netboot client at every boot), so no two share one
+  (NetworkManager derives the DHCP client ID from it), and the first-boot
+  units run.
+- **HDMI 0 is forced on** (`video=HDMI-A-1:1920x1080@60D`), as on pi-gen:
+  students plug the monitor in after power-on. A monitor on the second port
+  sees only the greeter's background (its login window is on HDMI 0), so lab
+  Pi 5s have that port covered, and Pi 500s must be tested on HDMI 0.
 - **Netboot** has no disk image: `image/netboot` puts
   `root=nfs4:<server>:<path> ip=dhcp rootovl` on the kernel command line and
   packs the root filesystem into a tarball for the server.
@@ -201,7 +216,8 @@ USB root.
   NetworkManager in the running system keeps the interface the root is on
   (the initramfs's NetworkManager hands it over);
 - netboot: `/etc/resolv.conf` has the campus DNS servers after boot;
-- SD and USB: the dracut initramfs finds the root by PARTUUID, from both;
+- SD and USB: the dracut initramfs finds the root by PARTUUID, from both,
+  and the root fills the card or drive after the first boot;
 - Plymouth stays off (`plymouth.enable=0`; nspawn never starts it);
 - Chromium with a real lab notebook on a 2 GB Pi.
 

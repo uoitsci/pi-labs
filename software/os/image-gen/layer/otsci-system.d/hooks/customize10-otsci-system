@@ -31,7 +31,9 @@ HDMI_DELAY=0
 DISABLE_HDMI=0
 EOF
 chroot "$1" sh -eu -c '
-    bin=$(ls -t /lib/firmware/raspberrypi/bootloader-2712/latest/pieeprom-*.bin | head -1)
+    # newest stable release, by the date in the name (the package gives every
+    # file the same mtime); the channel rpi-eeprom-update compares against
+    bin=$(ls /lib/firmware/raspberrypi/bootloader-2712/default/pieeprom-*.bin | sort | tail -1)
     rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd "$bin"
     rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
     rm -f /tmp/eeprom-config.txt'

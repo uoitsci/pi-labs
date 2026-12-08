@@ -6,11 +6,6 @@ import pytest
 pytestmark = pytest.mark.usefixtures("netboot_only")
 
 
-def test_machine_id_empty(etc: Path):
-    """Empty -> each boot gets its own random ID (not the build's, not a first boot)."""
-    assert (etc / "machine-id").read_text() == ""
-
-
 def test_ssh_host_keys_generated_per_boot(etc: Path):
     """No private host key in the shared rootfs; a unit generates one each boot
     (the stock keygen units only run on a first boot, which netboot never has)."""

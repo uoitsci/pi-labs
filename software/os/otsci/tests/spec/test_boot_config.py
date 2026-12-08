@@ -60,3 +60,13 @@ def test_plymouth_disabled(boot_firmware: Path, etc: Path):
     for unit in PLYMOUTH_UNITS:
         link = etc / "systemd" / "system" / unit
         assert link.is_symlink() and os.readlink(link) == "/dev/null", f"{unit} not masked"
+
+
+def test_machine_id_empty(etc: Path):
+    """No machine ID in the image: each Pi makes its own on its first boot (a
+    netboot client at every boot), so no two share one (NetworkManager derives
+    the DHCP client ID from it), and the first-boot units run. dbus's copy is
+    the same file."""
+    assert (etc / "machine-id").read_text() == ""
+    dbus = etc.parent / "var/lib/dbus/machine-id"
+    assert not dbus.exists() or (dbus.is_symlink() and os.readlink(dbus) == "/etc/machine-id")

@@ -18,12 +18,6 @@ printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
 # No log rotation: logs are lost at each power-off anyway
 chroot "$1" apt-get purge -y -q logrotate
 
-# --- Per-client identity ------------------------------------------------------------
-# Empty machine-id: systemd generates one in RAM at each boot, not a first boot
-: > "$1/etc/machine-id"
-mkdir -p "$1/var/lib/dbus"
-ln -sf /etc/machine-id "$1/var/lib/dbus/machine-id"
-
 # --- Login: LDAP users ----------------------------------------------------------------
 # No local accounts: drop the user rpi-image-gen's device layer always creates
 # (user1, with no sudo rule: user1sudo is left at none here)
