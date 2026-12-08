@@ -95,6 +95,7 @@ netboot: prepare
 
 spec:
 	@bash "$(OS_DIR)/lib/tests/test-conf.sh" | tail -1
+	@cd "$(OS_DIR)/otsci/tests" && python3 -m pytest unit -p no:cacheprovider -q
 	@for r in "$(SA)/standalone/rootfs" "$(NB)/piserver/rootfs"; do \
 		[ -d "$$r" ] || continue; echo "=== spec tests: $$r"; \
 		(cd "$(OS_DIR)/otsci/tests" && python3 -m pytest spec --rootfs-path="$$r" -p no:cacheprovider -q) || rc=1; \

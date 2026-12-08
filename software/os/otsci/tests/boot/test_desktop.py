@@ -55,7 +55,15 @@ def test_no_admin_prompt_at_login(desktop, guest):
     assert since in ("", "0"), "packagekit was activated during the desktop session"
 
 
+def test_jupyterlab_opens_at_login(desktop, guest, user):
+    """otsci-jupyterlab.desktop autostarts JupyterLab, which opens Firefox."""
+    procs = wait_for(lambda: (p := guest.processes(user)) and "firefox" in p and p, timeout=120)
+    assert procs and "jupyter-lab" in " ".join(
+        guest.run(f"ps -o args= -u {user}").stdout.splitlines()), procs
+
+
 def test_screenshot(desktop, guest, user, artifacts):
+    time.sleep(15)   # let JupyterLab finish loading in Firefox
     # Not /tmp: that's a tmpfs in the guest, invisible from the host
     res = guest.run(f"WAYLAND_DISPLAY=wayland-0 grim /home/{user}/desktop.png", user=user)
     assert res.returncode == 0, res.stderr

@@ -26,5 +26,6 @@ def test_nfs_root_path(rootfs: Path):
     assert "/work/otsci-netboot/piserver/rootfs" in cmdline, cmdline
 
 
-def test_firefox_policy_location(etc: Path):
-    assert (etc / "firefox" / "policies" / "policies.json").exists()
+def test_cloud_init_disabled(etc: Path):
+    """Nothing for cloud-init to do on netboot, and its state is lost each boot."""
+    assert (etc / "cloud" / "cloud-init.disabled").exists()

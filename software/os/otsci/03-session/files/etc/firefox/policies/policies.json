@@ -1,0 +1,24 @@
+{
+  "policies": {
+    "DontCheckDefaultBrowser": true,
+    "DisableTelemetry": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false
+    },
+    "Preferences": {
+      "browser.aboutwelcome.enabled": {"Value": false, "Status": "locked"},
+      "browser.startup.homepage_override.mstone": {"Value": "ignore", "Status": "locked"},
+      "datareporting.policy.firstRunURL": {"Value": "", "Status": "locked"},
+      "browser.cache.disk.enable": {"Value": false, "Status": "locked"},
+      "browser.cache.disk.capacity": {"Value": 0, "Status": "locked"}
+    }
+  }
+}

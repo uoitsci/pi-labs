@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=JupyterLab
+Comment=Reopen the lab notebooks at login
+Exec=jupyter-lab
+Terminal=false
+NoDisplay=true

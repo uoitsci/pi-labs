@@ -1,39 +1,127 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
+"""OTSCI JupyterLab launcher (replaces pip's jupyter-lab script).
+
+Runs at login (/etc/xdg/autostart/otsci-jupyterlab.desktop) and from the menu.
+Before starting JupyterLab it:
+  1. repairs notebooks left half-written by a power cut (students' Pis switch
+     off when a circuit shorts, often in the middle of an autosave),
+  2. pulls the lab notebooks (uoitsci/pi-notebooks) with nbgitpuller,
+  3. with no arguments, reuses a JupyterLab already running in this session
+     instead of starting a second one.
+"""
+import json
+import os
 import re
 import subprocess
 import sys
-from jupyterlab.labapp import main
+import time
+import webbrowser
+
+LABS_REPO = "https://github.com/uoitsci/pi-notebooks"
+LABS_BRANCH = "main"
+LABS_DIR = "pi-notebooks"
+PULL_TIMEOUT = 90          # seconds; a stalled network must not hang the login
+# jupyter_server's atomic_writing copies the old file to ".~<name>", rewrites
+# <name> in place, then deletes the copy. Power lost in between leaves both.
+# A copy younger than this may belong to a save still in progress (on another
+# Pi). A save takes seconds; a Pi takes longer than this to boot and log in
+# again after a short, so the first login after a power cut still repairs.
+STALE_AFTER = 15           # seconds
 
 
-def pull_git_repo(repo_url, branch, destination):
-    command = [
-        "gitpuller",
-        repo_url,
-        branch,
-        destination
-    ]
+def _valid_notebook(path):
     try:
-        result = subprocess.run(
-            command,
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        print("Repository pulled successfully:")
-        print(result.stdout)
-    except subprocess.CalledProcessError as e:
-        print(f"Failed to pull repository: {e}")
-        print("Error Output:", e.stderr)
+        with open(path, encoding="utf-8") as f:
+            return isinstance(json.load(f), dict)
+    except (OSError, ValueError):
+        return False
 
 
-pull_git_repo(
-    "https://github.com/uoitsci/pi-notebooks",
-    "main",
-    "pi-notebooks"
-)
+def recover_notebooks(root, now=None, log=print):
+    """Repair files a power cut left mid-save under root (hidden dirs skipped).
 
-if __name__ == '__main__':
+    For each leftover ".~<name>" backup older than STALE_AFTER:
+      - <name> missing or empty            -> restore the backup
+      - <name>.ipynb not valid JSON        -> keep it as <name>-broken-<time>.ipynb,
+                                              restore the backup
+      - <name>.ipynb fine                  -> the save finished; drop the backup
+      - any other file, non-empty          -> leave both (can't tell which is right)
+    Returns the list of restored paths.
+    """
+    now = time.time() if now is None else now
+    restored = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for backup_name in filenames:
+            if not backup_name.startswith(".~") or len(backup_name) <= 2:
+                continue
+            backup = os.path.join(dirpath, backup_name)
+            target = os.path.join(dirpath, backup_name[2:])
+            try:
+                if now - os.lstat(backup).st_mtime < STALE_AFTER:
+                    continue
+                missing = not os.path.exists(target) or os.path.getsize(target) == 0
+                notebook = target.endswith(".ipynb")
+                if missing:
+                    os.replace(backup, target)
+                elif notebook and not _valid_notebook(target):
+                    stem = target[:-len(".ipynb")]
+                    os.replace(target, f"{stem}-broken-{time.strftime('%Y%m%d-%H%M%S')}.ipynb")
+                    os.replace(backup, target)
+                elif notebook:
+                    os.remove(backup)
+                    continue
+                else:
+                    continue
+            except OSError as e:
+                log(f"otsci: could not recover {target}: {e}")
+                continue
+            log(f"otsci: restored {target} from its last complete save")
+            restored.append(target)
+    return restored
+
+
+def pull_labs():
+    try:
+        result = subprocess.run(["gitpuller", LABS_REPO, LABS_BRANCH, LABS_DIR],
+                                capture_output=True, text=True, timeout=PULL_TIMEOUT)
+        print(result.stdout or result.stderr)
+    except subprocess.TimeoutExpired:
+        print(f"otsci: pulling the labs timed out after {PULL_TIMEOUT}s; starting anyway")
+    except OSError as e:
+        print(f"otsci: could not pull the labs: {e}")
+
+
+def running_server(runtime_dir):
+    from jupyter_server.serverapp import list_running_servers
+    for info in list_running_servers(runtime_dir):
+        if info.get("root_dir") == os.getcwd():
+            return info
+    return None
+
+
+def main():
+    # Keep server state files in RAM: after a power cut, stale ones on the
+    # server home would describe a JupyterLab on some other Pi.
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime and "JUPYTER_RUNTIME_DIR" not in os.environ:
+        os.environ["JUPYTER_RUNTIME_DIR"] = os.path.join(runtime, "jupyter")
+
+    if len(sys.argv) == 1:
+        info = running_server(os.environ.get("JUPYTER_RUNTIME_DIR"))
+        if info:
+            url = f"{info['url'].rstrip('/')}/lab?token={info.get('token', '')}"
+            webbrowser.open(url)
+            return 0
+
+    recover_notebooks(os.getcwd())
+    pull_labs()
+
+    from jupyterlab.labapp import main as lab_main
     sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])
+    return lab_main()
+
+
+if __name__ == "__main__":
     sys.exit(main())
