@@ -4,7 +4,7 @@
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Desc: Raspberry Pi desktop (Wayland/labwc core only: no office,
 #  media, graphics or camera bundles), Chromium, Ontario Tech
-#  branding, US keyboard in the session and greeter. Runs ../otsci/01-desktop.
+#  branding, US keyboard in the session and greeter.
 # X-Env-Layer-Requires: otsci-system
 # METAEND
 ---

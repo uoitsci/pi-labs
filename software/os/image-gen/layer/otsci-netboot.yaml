@@ -5,7 +5,7 @@
 # X-Env-Layer-Desc: Lab netboot client: shared read-only NFS root with a RAM
 #  overlay (dracut initramfs: nfs + overlay-root), LDAP users with SSHFS homes
 #  from piserver, per-boot identity (machine-id, SSH host keys), zram swap.
-#  Shares its config files with the pi-gen build (../piserver/00-netboot/files).
+#  (pi-gen: ../piserver/00-netboot)
 # X-Env-Layer-Requires: otsci-session
 # METAEND
 ---

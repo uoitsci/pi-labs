@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=JupyterLab
+Comment=Lab notebooks (pulls the latest labs first)
+Exec=jupyter-lab
+Icon=applications-science
+Terminal=false
+Categories=Development;Education;

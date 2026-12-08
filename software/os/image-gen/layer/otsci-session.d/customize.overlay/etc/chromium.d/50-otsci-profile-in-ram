@@ -1,0 +1,5 @@
+# otsci: throwaway Chromium profile in RAM, for the same reasons as Firefox
+# (see /usr/bin/firefox): no stale profile lock on the server after a power cut.
+if [ -n "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
+    export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --user-data-dir=$XDG_RUNTIME_DIR/chromium"
+fi

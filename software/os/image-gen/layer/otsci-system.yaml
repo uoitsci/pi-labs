@@ -5,7 +5,7 @@
 # X-Env-Layer-Desc: OTU Science lab base: what the labs use (GPIO, I2C, SPI,
 #  ARM assembly, C, Python), Canadian English, kernel messages instead of a
 #  splash, HDMI forced on, and a Pi 5 EEPROM update that network boots first.
-#  Port of ../otsci/00-system (pi-gen).
+#  (pi-gen: ../otsci/00-system)
 # X-Env-Layer-Requires: rpi-misc-utils,locale-config
 # METAEND
 ---

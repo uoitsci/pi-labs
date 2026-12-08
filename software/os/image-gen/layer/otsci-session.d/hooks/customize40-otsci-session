@@ -1,15 +1,9 @@
 #!/bin/bash
-# otsci-session ($1 is the rootfs): ../otsci/03-session's files and session
-# environment, minus its Firefox launcher wrapper and policy (and the dpkg
-# diversion the wrapper needs): Chromium is the only browser in this build, and
-# 03-session's files/etc/chromium.d keeps its profile in RAM.
+# otsci-session ($1 is the rootfs). Its files (Chromium profile in RAM, room
+# for it in /run/user, the power-off reason unit) are in customize.overlay.
 set -eu
 ROOTFS_DIR=$1
-OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
-. "${OS_DIR}/lib/conf.sh"
-
-install_tree "${OS_DIR}/otsci/03-session/files"
-rm -rf "$1/usr/bin/firefox" "$1/etc/firefox"
+. "${LAYER_DIR}/../lib/conf.sh"
 
 # labwc expands ${VAR}; everything in the desktop session inherits this
 append_once /etc/xdg/labwc/environment otsci-session <<'ENV'

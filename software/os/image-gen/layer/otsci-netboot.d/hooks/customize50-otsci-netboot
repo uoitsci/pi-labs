@@ -4,18 +4,10 @@
 # layout (image/netboot).
 set -eu
 ROOTFS_DIR=$1
-OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
-. "${OS_DIR}/lib/conf.sh"
+. "${LAYER_DIR}/../lib/conf.sh"
 
-# Chromium cache flags, zram swap, pam_mount (SSHFS homes). Not needed here:
-# pi-gen's initramfs-tools NFSv4 hook and overlayroot config (dracut does both,
-# below), the cloud-init marker (not installed) and our per-boot SSH host key
-# unit (the openssh-server layer ships one).
-install_tree "${OS_DIR}/piserver/00-netboot/files"
-rm -f "$1/etc/cloud/cloud-init.disabled" "$1/etc/systemd/system/otsci-ssh-hostkeys.service" \
-    "$1/etc/overlayroot.local.conf" "$1/usr/share/initramfs-tools/hooks/zz-nfs4"
-rmdir "$1/etc/cloud"
-rmdir --ignore-fail-on-non-empty "$1/usr/share/initramfs-tools/hooks" "$1/usr/share/initramfs-tools"
+# Files (Chromium cache flags, zram swap, pam_mount for SSHFS homes) are in
+# customize.overlay.
 
 # --- Initramfs: dracut (otsci-system) with the network root modules --------------------
 chroot "$1" apt-get install -y -q dracut-network

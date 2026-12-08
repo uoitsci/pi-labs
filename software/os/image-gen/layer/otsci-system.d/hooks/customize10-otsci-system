@@ -2,7 +2,7 @@
 # otsci-system: settings that need the installed packages ($1 is the rootfs).
 set -eu
 ROOTFS_DIR=$1
-. "${LAYER_DIR}/../../lib/conf.sh"
+. "${LAYER_DIR}/../lib/conf.sh"
 
 # The device layer writes its sudo rule with the default umask; sudoers.d is 0440
 find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
@@ -26,9 +26,6 @@ cat > "$1/etc/dracut.conf.d/50-otsci.conf" <<'CONF'
 # Not used on a lab Pi; keeps the initramfs small (netboot loads it over TFTP)
 omit_dracutmodules+=" plymouth crypt dm lvm mdraid nvdimm qemu qemu-net virtiofs resume lunmask "
 CONF
-
-# I2C device nodes for the labs (config.txt.d/50-otsci enables the bus)
-echo i2c-dev > "$1/etc/modules-load.d/otsci-i2c.conf"
 
 # /usr/share/dict/words: Canadian English
 chroot "$1" select-default-wordlist --set-default='^canadian'

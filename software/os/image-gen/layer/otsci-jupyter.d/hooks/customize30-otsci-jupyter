@@ -1,11 +1,9 @@
 #!/bin/bash
 # otsci-jupyter ($1 is the rootfs): JupyterLab and the lab libraries, installed
-# with uv (shipped in the image for anyone to use), then our launcher, menu and
-# autostart entries and settings from the pi-gen stage's files/.
+# with uv (shipped in the image for anyone to use), then our jupyter-lab
+# launcher. Its menu and autostart entries and settings are in customize.overlay.
 set -eu
 ROOTFS_DIR=$1
-OS_DIR="$(cd "${LAYER_DIR}/../.." && pwd)"
-. "${OS_DIR}/lib/conf.sh"
 
 install -m 0755 -o root -g root /usr/local/bin/uv /usr/local/bin/uvx "$1/usr/local/bin/"
 
@@ -35,5 +33,7 @@ in_rootfs uv pip install --system --break-system-packages --find-links "$wheels"
 rm -f "$1/tmp/otsci-requirements.txt"
 chroot "$1" python3 -m arm_kernel.install
 
-# Installed after the packages, whose jupyter-lab script it replaces
-install_tree "${OS_DIR}/otsci/02-jupyter/files"
+# Our launcher (repairs notebooks a power cut left half-saved, pulls the labs,
+# starts JupyterLab) replaces the packages' jupyter-lab script, so it goes in
+# after them, not in the overlay
+install -m 0755 "${LAYER_DOTD}/jupyter-lab" "$1/usr/local/bin/jupyter-lab"
