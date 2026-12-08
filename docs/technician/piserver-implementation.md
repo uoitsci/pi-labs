@@ -117,7 +117,7 @@ Key changes:
 | File | Change |
 |------|--------|
 | `/etc/chromium.d/99-piserver-disable-cache` | Disable disk cache |
-| `/etc/firefox/policies/policies.json` | Disable Firefox disk cache |
+| `/etc/cloud/cloud-init.disabled` | Turn off cloud-init (no seed to apply; its state would be lost each boot) |
 | `/etc/mtab` | Symlink to `/proc/self/mounts` |
 | `/boot/firmware/cmdline.txt` | Remove init, fsck, and rootfstype parameters |
 

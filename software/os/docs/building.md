@@ -25,7 +25,8 @@ Our stages are pi-gen sub-stages, each split by where the work runs:
 |-------|------|
 | `otsci/00-system` | Packages, `raspi-config` settings, Canadian locale/keyboard/dictionaries, kernel command line, EEPROM |
 | `otsci/01-desktop` | Wallpaper, login screen, taskbar |
-| `otsci/02-jupyter` | JupyterLab, lab libraries, ARM kernel, the `jupyter-lab` launcher |
+| `otsci/02-jupyter` | JupyterLab, lab libraries, ARM kernel, the `jupyter-lab` launcher (repairs notebooks a power cut left half-saved), login autostart, 30 s autosave |
+| `otsci/03-session` | Make a power cut mid-session cheap: browser profiles and caches in RAM, PMIC power-off reason in the journal |
 | `piserver/00-netboot` | NFS root, read-only root, LDAP + SSHFS homes, per-client identity |
 | `standalone` | SD card image export |
 

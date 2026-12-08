@@ -1,4 +1,4 @@
-"""Fixtures for boot tests: one booted guest per test session.
+"""Fixtures for boot tests: one booted guest per test module.
 
 Run (as root, arm64 host or container):
     python3 -m pytest otsci/tests/boot --boot-rootfs=pi-gen/work/otsci/standalone/rootfs
@@ -28,7 +28,9 @@ def artifacts(request) -> Path:
     return path
 
 
-@pytest.fixture(scope="session")
+# One guest per test module, never two at once: guests share the host's
+# network, so a second one's SSH/VNC ports clash and its boot hangs.
+@pytest.fixture(scope="module")
 def guest(request, artifacts):
     rootfs = request.config.getoption("--boot-rootfs")
     if not rootfs:
@@ -43,7 +45,7 @@ def guest(request, artifacts):
     # short `su -l` sessions the tests use (LightDM would hold a session open).
     g.run(f"loginctl enable-linger {USER}", check=True)
     yield g
-    (artifacts / "boot-journal.txt").write_text(
+    (artifacts / f"boot-journal-{request.module.__name__.split('.')[-1]}.txt").write_text(
         g.run("journalctl -b --no-pager -o short-monotonic", timeout=60).stdout)
     g.stop()
 

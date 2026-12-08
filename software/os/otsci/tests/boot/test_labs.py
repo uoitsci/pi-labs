@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-PORT = 8888
+PORT = 8899          # 8888 is taken by the JupyterLab the desktop session autostarts
 TOKEN = "otsci-boot-test"
 # Labs that run without Pi hardware: execute every cell
 EXECUTABLE_LABS = ["Lab 01 - About Python.ipynb", "Lab 10 - Assembly.ipynb"]
@@ -24,6 +24,10 @@ def api(guest, path):
 
 @pytest.fixture(scope="module")
 def jupyter(guest, user):
+    # A desktop session autostarts JupyterLab, which pulls the labs: two pulls
+    # into the same repo at once would trip over git's lock.
+    guest.run("for i in $(seq 90); do pgrep -u {0} -f gitpuller >/dev/null || break; "
+              "sleep 1; done".format(user))
     guest.run(f"cd ~ && setsid -f jupyter-lab --no-browser --port={PORT} "
               f"--IdentityProvider.token={TOKEN} > /tmp/jupyter.log 2>&1", user=user)
     deadline = time.time() + 120

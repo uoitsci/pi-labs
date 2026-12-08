@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -82,13 +83,27 @@ class Guest:
             "--register=no", "--keep-unit", "--console=passive",
             "--timezone=off",            # use the image's own /etc/localtime
             "--resolv-conf=bind-host",   # network for nbgitpuller etc.
-            "--machine=otsci-boot-test",
+            # unique per scratch dir: two guests can run at once (test_power_cut)
+            f"--machine=otsci-{self.scratch.name.lstrip('.')}",
         ]
         self.proc = subprocess.Popen(cmd, stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         self.pid = self._find_init()
         # Block until boot finishes (running / degraded / maintenance)
         res = self.run("systemctl is-system-running --wait", timeout=timeout)
         return res.stdout.strip()
+
+    def crash(self):
+        """Pull the plug: SIGKILL the guest's init, which kills every process
+        in its PID namespace at once (no shutdown, no logout, nothing flushed by
+        the session). start() then boots the same disk again.
+
+        The host kernel keeps running, so data already written stays: this
+        tests what an interrupted session leaves behind, not disk durability.
+        """
+        os.kill(self.pid, signal.SIGKILL)
+        self.proc.wait(60)
+        self.proc, self.pid = None, None
+        self.first_boot = False
 
     def stop(self):
         if self.proc and self.proc.poll() is None:

@@ -4,7 +4,7 @@ Three tiers. The first two run on any build host with no hardware; run them
 from `software/os`:
 
 ```bash
-make spec        # Tier 1: static checks on the built rootfs trees
+make spec        # Tier 1: unit tests + static checks on the built rootfs trees
 make boot-test   # Tier 2: boot the standalone rootfs with systemd-nspawn
 make trace       # which files the booted system actually opens
 ```
@@ -23,6 +23,10 @@ Boot the standalone rootfs in a container and test the running system: login
 environment and locale, timezone, Canadian dictionary, the labwc desktop
 session (with a screenshot in `artifacts/`), greeter keyboard, JupyterLab with
 both kernels, and Labs 01 and 10 executed end to end.
+`test_power_cut.py` pulls the plug mid-session (SIGKILL of the whole guest),
+boots the same disk again and checks the student gets back in: JupyterLab
+reopens, notebooks intact or repaired, browser and cache in RAM despite stale
+locks left on the home.
 
 ## Tier 3: Hardware Tests (`functional/`, `run_full_test.py`) - UNFINISHED
 

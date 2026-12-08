@@ -11,8 +11,9 @@ systemctl disable systemd-random-seed.service rpi-resize.service
 # tmpfiles entries that conflict with a read-only root
 rm -f /usr/lib/tmpfiles.d/dbus.conf /usr/lib/tmpfiles.d/debian.conf
 sed -i 's@^L /var/lock @#L /var/lock @' /usr/lib/tmpfiles.d/legacy.conf
-# No swap or log rotation on a RAM overlay
-apt-get purge -y -q rpi-swap logrotate
+# No log rotation on a RAM overlay. Swap: zram only (files/etc/rpi/swap.conf.d),
+# never a swap file, which would live in RAM too.
+apt-get purge -y -q logrotate
 
 # --- Per-client identity ------------------------------------------------------
 # The build leaves a fixed machine-id that every client would share (DHCP client
