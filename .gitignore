@@ -129,3 +129,10 @@ sympy-plots-for-*.tex/
 *.xdy
 
 .DS_Store
+
+# Build output: Hugo cache, Fritzing exports not used by the site, Vale packages (vale sync)
+site/resources/
+site/.hugo_build.lock
+site/assets/*_pcb.png
+site/assets/*_schematic.png
+styles/
