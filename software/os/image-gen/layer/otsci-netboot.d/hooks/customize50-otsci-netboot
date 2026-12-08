@@ -17,18 +17,12 @@ rm -f "$1/etc/cloud/cloud-init.disabled" "$1/etc/systemd/system/otsci-ssh-hostke
 rmdir "$1/etc/cloud"
 rmdir --ignore-fail-on-non-empty "$1/usr/share/initramfs-tools/hooks" "$1/usr/share/initramfs-tools"
 
-# --- Initramfs: dracut ---------------------------------------------------------------
-# Installed here, not as a layer package, so apt swaps it in for initramfs-tools
-# if an earlier layer pulled that in. rpi-image-gen's customize60-dracut builds
-# the initramfs (generic, every installed kernel: Pi 5 only) after our hooks,
-# and the firmware package's kernel hook copies it to /boot/firmware.
-chroot "$1" apt-get install -y -q dracut dracut-network
-cat > "$1/etc/dracut.conf.d/50-otsci.conf" <<'CONF'
+# --- Initramfs: dracut (otsci-system) with the network root modules --------------------
+chroot "$1" apt-get install -y -q dracut-network
+cat > "$1/etc/dracut.conf.d/60-otsci-netboot.conf" <<'CONF'
 # NFS root over the network (NetworkManager, as in the running system), with a
 # RAM overlay (overlay-root: "rootovl" on the kernel command line)
 add_dracutmodules+=" nfs network-manager overlay-root "
-# Not used on a lab Pi; keeps the initramfs small for TFTP
-omit_dracutmodules+=" plymouth crypt dm lvm mdraid nvdimm qemu qemu-net virtiofs resume lunmask "
 CONF
 
 # --- Campus network -------------------------------------------------------------

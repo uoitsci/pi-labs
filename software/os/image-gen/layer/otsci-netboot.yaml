@@ -18,7 +18,7 @@ mmdebstrap:
       libnss-ldapd libnss-ldapd/nsswitch multiselect group, passwd, shadow
       EOF
   packages:
-    # dracut comes from the hook (customize50-otsci-netboot)
+    # dracut, dracut-network: from the hooks (otsci-system, otsci-netboot)
     - nfs-common
     - nslcd
     - libnss-ldapd

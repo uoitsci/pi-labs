@@ -33,22 +33,28 @@ base to go stale and no `clean-base`.
 ## Layout
 
 ```
-config/otsci-common.yaml    Pi 5, Canadian English, base layers + ours
-config/otsci-sd.yaml        + local science user, SD/USB disk image
+config/otsci-common.yaml    Pi 5, Canadian English, base layers + ours (both images)
+config/otsci-sd.yaml        + local science account (TAs offline), SD/USB disk
 config/otsci-netboot.yaml   + otsci-netboot layer, NFS server/path
-layer/otsci-system.yaml     packages the labs need; boot settings as fragments
+layer/otsci-system.yaml     packages the labs need; dracut; boot settings as fragments
 layer/otsci-desktop.yaml    Wayland desktop core, Chromium
 layer/otsci-jupyter.yaml    JupyterLab etc. (pip)
 layer/otsci-session.yaml    power-cut hardening
-layer/otsci-netboot.yaml    dracut (NFS root, RAM overlay), LDAP, SSHFS homes
+layer/otsci-netboot.yaml    NFS root + RAM overlay (dracut modules), LDAP users,
+                            SSHFS homes, no local account
 image/netboot/              "image" layout for netboot: NFS kernel command
                             line + rootfs tarball instead of a disk image
 lib/run-pigen-stage.sh      runs one of our pi-gen stage directories
 ```
 
-The desktop and session layers run the pi-gen stage scripts
-(`../otsci/01-desktop`, `../otsci/03-session`) unchanged, and the Jupyter and
-netboot layers install the pi-gen stages' `files/` trees, so both builds share
+Both images build the same layer stack (`otsci-common`); the SD/USB image adds
+only its disk layout and a local account, the netboot image adds the
+`otsci-netboot` layer and its NFS layout. The SD image has no LDAP to switch
+off; netboot only removes the device layer's default local user.
+
+The desktop layer runs the pi-gen stage script (`../otsci/01-desktop`)
+unchanged, and the session, Jupyter and netboot layers install the pi-gen
+stages' `files/` trees, so both builds share
 one copy of them during the spike. The system, Jupyter and netboot steps are
 rewritten: the Jupyter one to use uv, the others because rpi-image-gen
 generates `cmdline.txt` and `config.txt` from per-layer fragments
@@ -116,31 +122,39 @@ shipping files to edit.
 
 | | rpi-image-gen | pi-gen |
 |---|---|---|
-| Netboot root filesystem | 2.8 GB, 945 packages | 5.6 GB, 1659 packages |
-| Netboot tarball (zstd) | 1.0 GB | — |
-| SD/USB image | 4.7 GB raw (3.6 GB allocated); 2.8 GB rootfs, 938 packages | — |
+| Netboot root filesystem | 2.6 GB, 944 packages | 5.6 GB, 1659 packages |
+| Netboot tarball (zstd) | 894 MB | — |
+| SD/USB image | 4.3 GB raw (3.3 GB allocated); 2.6 GB rootfs, 936 packages | — |
+| Initramfs (dracut) | netboot 33 MB, SD 20 MB | — |
 
-Tests (shared `../otsci/tests`): spec SD 72 passed, 6 skipped (netboot-only), netboot 76 passed, 2 skipped; boot
-(nspawn, SD rootfs) 37 passed. Netboot is checked by the spec tests and by
-inspecting the initramfs (NFS, NetworkManager and overlay present) and
-`cmdline.txt`; it has **not** been booted on a Pi yet.
+Tests (shared `../otsci/tests`): spec SD 70 passed, 8 skipped (netboot-only,
+Firefox-only); netboot 74 passed, 4 skipped; boot (nspawn, SD rootfs) 37
+passed. The same spec tests still pass on pi-gen's trees (72/6, 76/2).
 
-## Open decisions
+**Not tested on hardware.** Neither image has booted on a Pi. Netboot is
+checked by the spec tests and by inspecting the initramfs (NFS,
+NetworkManager, overlay present; Ethernet and NFSv4 are built into the Pi 5
+kernel) and `cmdline.txt`. To check on a Pi:
 
-Simplifications the spike suggests, not made yet:
+- netboot: the root mounts, `findmnt /` shows the overlay, and the
+  NetworkManager in the running system keeps the interface the root is on
+  (the initramfs's NetworkManager hands it over);
+- SD and USB: the dracut initramfs finds the root by label;
+- Chromium with a real lab notebook on a 2 GB Pi.
 
-1. ~~**One browser.**~~ Done: Chromium only.
-2. ~~**dracut instead of initramfs-tools + overlayroot.**~~ Done (netboot).
-3. **One root filesystem for SD and netboot.** They differ only in the kernel
-   command line and where users come from (local `science` vs LDAP); a single
-   build with both could serve both.
-4. **The `science` password** fails rpi-image-gen's password policy, so the SD
-   config carries its hash (`config/otsci-sd.yaml`). Fine for a lab kiosk
-   account, but it is a choice.
-5. **NFS export path** is now `/srv/otsci/netboot`; the server's exports would
-   need to match (or set `nfs_path`).
-6. **Pi 5 only** (16 KiB ext4 blocks on the SD image); fine while the labs are
-   all Pi 5s.
-7. **Desktop is `rpd-wayland-core`** plus the screenshot tool: no
-   rpd-applications/developer/utilities/graphics bundles. Anything students
-   miss gets added to `layer/otsci-desktop.yaml`.
+## Decisions
+
+1. **One browser: Chromium.** Done.
+2. **dracut** for both images. Done (`rootovl`, not `systemd.volatile`: see above).
+3. **One layer stack** for both images. Done: the SD image is the common stack
+   plus its disk layout; netboot adds one layer. Building both from one
+   chroot (`rpi-image-gen build -f`, then `-i` per image) isn't possible while
+   netboot adds packages; two builds share the download caches instead.
+4. **Local account** only on the SD/USB image (TAs offline): `science`, its
+   password as a hash in `config/otsci-sd.yaml` (rpi-image-gen's policy rejects
+   the plain text). Netboot users, `science` included, come from LDAP.
+5. **NFS export path** `/srv/otsci/netboot` (`nfs_path`); adjust when needed.
+6. **Pi 5 only** (16 KiB ext4 blocks, Pi 5 kernel and initramfs only).
+7. **Desktop is `rpd-wayland-core`** plus the screenshot tool; add what
+   students miss to `layer/otsci-desktop.yaml` after testing.
+8. **LDAP/SSHFS homes**: alternatives to look at in a later session.
