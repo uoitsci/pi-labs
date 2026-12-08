@@ -22,12 +22,11 @@ mmdebstrap:
   cleanup-hooks:
     - sed -i '/^force-unsafe-io$/d' "$1/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
   packages:
-    # Platform: udev rules and groups for GPIO/I2C/SPI, EEPROM tools, mDNS
+    # Platform: udev rules and groups for GPIO/I2C/SPI, swap, mDNS (rpi-eeprom
+    # and console-setup come from rpi-image-gen's device and locale layers)
     - raspberrypi-sys-mods
-    - rpi-eeprom
     - rpi-swap
     - avahi-daemon
-    - console-setup
     - keyboard-configuration
     # Hardware access from Python and the shell
     - gpiod
