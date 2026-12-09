@@ -30,6 +30,27 @@ Everything lives in the Podman volume `otsci-rig-work` (mounted at `/work`):
 Every build starts from an empty directory (mmdebstrap): there is no cached
 base to go stale and no `clean-base`.
 
+### Mutation tests
+
+`make container-mutate` checks that every mod in our layers is still needed
+and that a test notices when it is gone. Each mutant in `mutate/mutants.sh`
+undoes one mod in a copy of `image-gen/`; the copy is built and the shared
+tests run on it. *killed* means needed and tested; *survived* means not
+needed, or untested. The report flags each result that differs from the
+mutant's expectation, so after a submodule update it shows which workarounds
+upstream made unnecessary.
+
+```sh
+make container-mutate MUTATE_OPTS=-c          # every mutant still applies (seconds)
+make container-mutate MUTANTS="eeprom zram"   # some; no MUTANTS: all (1-2 h)
+```
+
+Mutants that name the test expected to catch them share one build; the rest
+are grouped and only split when they fail. It needs the current `make sd`
+and `make netboot` builds (their test results are the baseline) and 25 GB
+free in the volume: one trial at a time, deleted afterwards. Adding a mod:
+add its mutant.
+
 ## Layout
 
 ```
@@ -49,6 +70,7 @@ image/netboot/              "image" layout for netboot: dracut NFS modules, NFS
                             kernel command line, rootfs tarball (no disk image)
 layer/*.d/customize.overlay files each layer installs (applied by rpi-image-gen)
 lib/conf.sh                 edit helpers for stock files with no drop-in point
+mutate/                     mutation tests of the layers (run.sh, mutants.sh)
 ```
 
 Both images build the same layer stack (`otsci-common`); the SD/USB image adds
