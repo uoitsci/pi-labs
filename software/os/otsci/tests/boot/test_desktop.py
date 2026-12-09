@@ -42,9 +42,11 @@ def test_session_components_running(desktop, guest, user):
 
 
 def test_session_environment(desktop, guest):
-    """The panel inherits the session env: locale and keyboard must be Canadian/US."""
+    """The panel inherits the session env: locale and keyboard must be Canadian/US,
+    and lgpio's working directory (/etc/environment) must reach the session."""
     env = guest.environ(desktop["wf-panel-pi"])
     assert env.get("LANG") == "en_CA.UTF-8", env.get("LANG")
+    assert env.get("LG_WD") == "/tmp", env.get("LG_WD")
     assert env.get("XKB_DEFAULT_LAYOUT") == "us", env.get("XKB_DEFAULT_LAYOUT")
     assert env.get("XKB_DEFAULT_MODEL") == "pc104", env.get("XKB_DEFAULT_MODEL")
 

@@ -98,7 +98,8 @@ Layer variables, set in the config files (defaults in the layers' headers;
   `otsci-growroot.service` runs `growpart` on the root partition (online,
   keeps the disk ID), then `systemd-growfs-root` grows the file system.
   rpi-image-gen's SD layout doesn't grow the root by itself.
-- **No machine ID in either image** (`otsci-system`): each Pi makes its own on
+- **No machine ID in either image** (mmdebstrap's own cleanup empties it and
+  removes dbus's copy; spec test `test_boot_config`): each Pi makes its own on
   its first boot (a netboot client at every boot), so no two share one
   (NetworkManager derives the DHCP client ID from it), and the first-boot
   units run.
@@ -116,14 +117,16 @@ Layer variables, set in the config files (defaults in the layers' headers;
   from each layer's `device/dracut.conf.d` (not host-only: one initramfs for
   every Pi 5 and boot medium). Two things stood in the way:
   - Debian's `plymouth-update-initrd`, which `plymouth-set-default-theme -R`
-    runs from the desktop splash package's postinst, calls initramfs-tools'
-    `update-initramfs` unconditionally. Trixie's dracut (106) has none; Debian's
-    dracut ships one from 107 (forky). Every other package script checks first,
-    and dracut takes the same `update-initramfs` dpkg trigger. `otsci-dracut`
-    diverts that one script before plymouth installs (essential phase) to one
-    that defers to dracut's trigger. Drop it on a dracut with `update-initramfs`.
+    runs from the desktop splash package's postinst (pulled in by
+    `rpd-common`), calls initramfs-tools' `update-initramfs` unconditionally.
+    Trixie's dracut (106) has none; Debian's dracut ships one from 107 (forky).
+    `otsci-dracut` ships that one command before any package installs
+    (`essential.overlay/usr/sbin/update-initramfs`): from a package script it
+    defers to dracut's `update-initramfs` trigger, so the initramfs builds once.
+    Delete it on a dracut with its own.
   - `image-rpios` lists `initramfs-tools` as a package, which conflicts with
-    dracut and apt can't take back. `image/sd` is a copy of `image-rpios` 2.5.0
+    dracut and apt can't take back (an `initramfs-tools-` removal in the same
+    package list loses to the explicit install, whatever the order). `image/sd` is a copy of `image-rpios` 2.5.0
     without that line and its initramfs-tools hook (its dracut module was
     already there): diff it against `../rpi-image-gen/image/mbr/simple_dual`
     when updating the submodule. Upstream could simply drop that line (the
@@ -143,9 +146,8 @@ Layer variables, set in the config files (defaults in the layers' headers;
   cache live in RAM like Firefox's did (`otsci-session`). The boot test's
   session (desktop, JupyterLab, browser) measured 573 MB PSS in nspawn with
   Chromium, against 998 MB for pi-gen's with Firefox.
-- **Default browser** is set system-wide (`x-www-browser`,
-  `/etc/xdg/mimeapps.list`), so LDAP users get it too; raspi-config only
-  set it for users that existed at build time.
+- **Default browser** needs no setting: Chromium is the only `x-www-browser`
+  and `text/html` handler, so every user, LDAP users included, gets it.
 - **SSH host keys** per boot come from rpi-image-gen's `openssh-server` layer,
   not our own unit.
 - **Python packages** are installed with uv (shipped as `/usr/local/bin/uv` and
@@ -176,7 +178,7 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | Workaround | Why | Upstream fix |
 |---|---|---|
 | `image/sd` copy of `image-rpios` (BSD-3-Clause: its `LICENSE` copied with it) | hardcodes initramfs-tools | drop that line: the kernel's `initramfs-tools \| linux-initramfs-tool` dependency still picks it by default |
-| `plymouth-update-initrd` diverted | calls `update-initramfs` unconditionally; trixie's dracut has none | dracut 107+ (forky) |
+| `update-initramfs` for dracut (`otsci-dracut`) | plymouth calls it unconditionally; trixie's dracut has none | dracut 107+ (forky) |
 | sudoers.d `chmod 0440` (`otsci-system`) | `bin/mkuser` writes it with the default umask | `chmod 0440` in mkuser |
 | `user1passhash` for `science` | the password policy rejects the shared password | none needed (supported variable) |
 | `update-locale` (`otsci-system`) | `locale-base` sets `LANG=C.UTF-8` by design | none (deliberate) |
@@ -197,9 +199,9 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | SD/USB image | 4.5 GB raw (3.3 GB allocated; 866 MB zstd); 2.5 GB rootfs, 932 packages | — |
 | Initramfs (dracut) | netboot 33 MB, SD 20 MB (22 MB with initramfs-tools) | — |
 
-Tests (shared `../otsci/tests`): spec SD 78 passed, 9 skipped (netboot-only,
-Firefox-only, other root forms); netboot 80 passed, 7 skipped; boot (nspawn,
-SD rootfs) 37 passed. pi-gen's trees passed the earlier spec tests (70/10,
+Tests (shared `../otsci/tests`, 2026-12-09): spec SD 78 passed, 9 skipped
+(netboot-only, Firefox-only, other root forms); netboot 80 passed, 7 skipped;
+boot (nspawn, SD rootfs) 37 passed. pi-gen's trees passed the earlier spec tests (70/10,
 74/6); not rebuilt since the one-JupyterLab-menu-entry and desktop-utilities
 tests were added. The SD image's command line, fstab and MBR disk signature agree
 on the PARTUUIDs.

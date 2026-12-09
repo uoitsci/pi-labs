@@ -24,5 +24,3 @@ mmdebstrap:
     - galculator
     - chromium
     - rpi-chromium-mods
-  customize-hooks:
-    - chroot $1 systemctl set-default graphical.target

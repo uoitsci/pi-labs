@@ -52,14 +52,15 @@ netboot:
 spec:
 	@bash "$(OS_DIR)/lib/tests/test-conf.sh" | tail -1
 	@for b in sd netboot; do \
-		r=$$(ls -d $(WORK)/$$b/chroot-*/filesystem 2>/dev/null | head -1); \
+		r=$$(ls -d $(WORK)/$$b/chroot-*/filesystem 2>/dev/null | tail -1); \
 		[ -n "$$r" ] || continue; echo "=== spec tests: $$b ($$r)"; \
 		(cd "$(OS_DIR)/otsci/tests" && python3 -m pytest spec --rootfs-path="$$r" -p no:cacheprovider -q) || rc=1; \
 	done; exit $${rc:-0}
 
 # Boot the SD image's rootfs (systemd-nspawn) and test the running system
+# (the newest build: chroot-<date> sorts by date)
 boot-test:
-	r=$$(ls -d $(WORK)/sd/chroot-*/filesystem | head -1) && \
+	r=$$(ls -d $(WORK)/sd/chroot-*/filesystem | tail -1) && \
 	cd "$(OS_DIR)/otsci/tests" && python3 -m pytest boot -p no:cacheprovider -q -rfEs \
 		--boot-rootfs="$$r" --artifacts="$(OS_DIR)/otsci/tests/artifacts"
 

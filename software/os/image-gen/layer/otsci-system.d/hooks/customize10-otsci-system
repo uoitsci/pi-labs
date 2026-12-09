@@ -8,18 +8,13 @@ ROOTFS_DIR=$1
 # build-user layer does chmod 440 on its own rule); sudoers.d files are 0440
 find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
 
-# /usr/share/dict/words: Canadian English
-chroot "$1" select-default-wordlist --set-default='^canadian'
-chroot "$1" readlink -f /usr/share/dict/words | grep -q canadian-english
-
 # Default locale: Canadian English. rpi-image-gen's locale layer generates the
 # locale (IGconf_locale_default) but deliberately sets LANG=C.UTF-8, LANGUAGE=C
 # (/etc/locale.conf; /etc/default/locale links to it). LANGUAGE alone: unset it.
 chroot "$1" update-locale LANG="${IGconf_locale_default}" LANGUAGE
 
 # lgpio needs a writable working directory (https://github.com/joan2937/lg/issues/12).
-# bash.bashrc covers interactive shells, /etc/environment PAM sessions (Jupyter kernels).
-echo "export LG_WD=/tmp" | append_once /etc/bash.bashrc otsci-lgpio
+# /etc/environment: every PAM session (desktop, terminals, SSH, Jupyter kernels).
 echo "LG_WD=/tmp" | append_once /etc/environment otsci-lgpio
 
 # Pi 5 bootloader update, applied on the next boot from local media:

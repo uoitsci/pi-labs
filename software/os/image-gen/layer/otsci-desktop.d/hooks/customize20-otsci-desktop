@@ -1,9 +1,9 @@
 #!/bin/bash
 # otsci-desktop ($1 is the rootfs): settings in stock files that have no
 # override point (pcmanfm, pi-greeter and the panel read only these paths;
-# labwc's rc.xml has no drop-in directory). Our own files (branding, the
-# default browser for every user in /etc/xdg/mimeapps.list) are in
-# customize.overlay.
+# labwc's rc.xml has no drop-in directory). Our own files (branding) are in
+# customize.overlay. Chromium, the only browser, is the default (x-www-browser
+# and text/html) without any setting.
 set -eu
 ROOTFS_DIR=$1
 . "${LAYER_DIR}/../lib/conf.sh"
@@ -24,18 +24,12 @@ replace_line /etc/xdg/labwc/rc.xml '<numlock>off</numlock>' '<numlock>on</numloc
 ini_remove_word /etc/xdg/wf-panel-pi/wf-panel-pi.ini panel widgets_right updater
 ini_add /etc/xdg/wf-panel-pi/wf-panel-pi.ini clock time_format '%-I:%M %p'
 
-# Chromium (the only browser) as x-www-browser too, for programs that ask for
-# that rather than reading mimeapps.list
-chroot "$1" update-alternatives --set x-www-browser /usr/bin/chromium
-
 # labwc doesn't read /etc/default/keyboard: it takes XKB_DEFAULT_* from its
-# environment files (session default, greeter, per-user copies), which
-# Raspberry Pi OS ships with UK values. raspi-config's update_labwc_keyboard
-# does the same for one user and the greeter, but not the session default.
+# environment files (session default, greeter), which Raspberry Pi OS ships
+# with UK values. raspi-config's update_labwc_keyboard does the same for one
+# user and the greeter, but not the session default.
 . "$1/etc/default/keyboard"
-for env_file in "$1"/etc/xdg/labwc/environment "$1"/etc/xdg/labwc-greeter/environment \
-                "$1"/home/*/.config/labwc/environment "$1"/etc/skel/.config/labwc/environment; do
-    [ -f "$env_file" ] || continue
+for env_file in "$1"/etc/xdg/labwc/environment "$1"/etc/xdg/labwc-greeter/environment; do
     sed -i '/^XKB_DEFAULT_\(MODEL\|LAYOUT\|VARIANT\|OPTIONS\)=/d' "$env_file"
     {
         echo "XKB_DEFAULT_MODEL=${XKBMODEL}"

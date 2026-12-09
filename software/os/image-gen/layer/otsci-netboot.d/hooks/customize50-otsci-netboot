@@ -14,19 +14,13 @@ echo "${IGconf_lab_server}            piserver" | append_once /etc/hosts piserve
 rm -f "$1/etc/resolv.conf"
 printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
 
-# --- RAM overlay root ---------------------------------------------------------------
-# No log rotation: logs are lost at each power-off anyway
-chroot "$1" apt-get purge -y -q logrotate
-
 # --- Login: LDAP users ----------------------------------------------------------------
 # No local accounts: drop the user rpi-image-gen's device layer always creates
 # (user1, with no sudo rule: user1sudo is left at none here)
 chroot "$1" userdel -r "${IGconf_device_user1}"
-if [ -f "$1/etc/lightdm/lightdm.conf" ]; then
-    ini_add /etc/lightdm/lightdm.conf LightDM user-authority-in-system-dir true
-    ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true
-    insert_after /etc/pam.d/lightdm '^@include common-auth' 'auth       optional   pam_group.so'
-fi
+ini_add /etc/lightdm/lightdm.conf LightDM user-authority-in-system-dir true
+ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true
+insert_after /etc/pam.d/lightdm '^@include common-auth' 'auth       optional   pam_group.so'
 append_once /etc/security/group.conf piserver-hardware-groups <<'EOF'
 lightdm;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input
 EOF

@@ -32,13 +32,6 @@ class TestSudoConfiguration:
 class TestEnvironmentVariables:
     """Verify environment variable settings."""
 
-    def test_lg_wd_in_bashrc(self, etc: Path):
-        """LG_WD should be exported in /etc/bash.bashrc."""
-        bashrc = etc / "bash.bashrc"
-        assert bashrc.exists(), "/etc/bash.bashrc not found"
-        content = bashrc.read_text()
-        assert "export LG_WD=/tmp" in content, "LG_WD not exported in bash.bashrc"
-
     def test_lg_wd_in_environment(self, etc: Path):
         """LG_WD should be set in /etc/environment for PAM sessions."""
         env_file = etc / "environment"

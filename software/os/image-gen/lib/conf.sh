@@ -121,11 +121,3 @@ append_once() {
     text="$(cat)"
     printf '\n# >>> %s\n%s\n# <<< %s\n' "$2" "$text" "$2" >> "$path"
 }
-
-# delete_lines FILE REGEX: delete lines matching REGEX (ERE); fails if none match.
-delete_lines() {
-    local path
-    path="$(_rootfs_path "$1")" && _require_file "$path" || return 1
-    grep -qE -- "$2" "$path" || { echo "conf.sh: no match for /$2/ in $1" >&2; return 1; }
-    RE="$2" awk '$0 !~ ENVIRON["RE"]' "$path" > "$path.new" && cat "$path.new" > "$path" && rm -f "$path.new"
-}

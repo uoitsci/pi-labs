@@ -1,6 +1,8 @@
 #!/bin/sh
-# Rebuild the initramfs with dracut after a Plymouth theme change. Replaces
-# (dpkg-divert) Debian's, which calls initramfs-tools' update-initramfs.
+# initramfs-tools' update-initramfs for dracut, which Debian's dracut ships
+# itself from 107 (forky); trixie's 106 has none. Debian's plymouth calls it
+# unconditionally (plymouth-set-default-theme -R, from the desktop splash's
+# postinst). Delete this file on a dracut with its own.
 # OTU Science image, otsci-dracut layer.
 set -e
 
