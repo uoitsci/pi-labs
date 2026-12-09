@@ -99,10 +99,12 @@ Layer variables, set in the config files (defaults in the layers' headers;
   keeps the disk ID), then `systemd-growfs-root` grows the file system.
   rpi-image-gen's SD layout doesn't grow the root by itself.
 - **No machine ID in either image** (mmdebstrap's own cleanup empties it and
-  removes dbus's copy; spec test `test_boot_config`): each Pi makes its own on
-  its first boot (a netboot client at every boot), so no two share one
-  (NetworkManager derives the DHCP client ID from it), and the first-boot
-  units run.
+  removes dbus's copy; spec test `test_boot_config`): each Pi makes its own at
+  boot (an SD card keeps it, a netboot client makes one at every boot), so no
+  two share one (NetworkManager derives the DHCP client ID from it). An empty
+  file is not a first boot (machine-id(5)), so `ConditionFirstBoot` units
+  don't run; nothing needs them (SSH host keys: `ssh-hostkeys-generate`, every
+  boot).
 - **HDMI 0 is forced on** (`video=HDMI-A-1:1920x1080@60D`), as on pi-gen:
   students plug the monitor in after power-on. A monitor on the second port
   sees only the greeter's background (its login window is on HDMI 0), so lab

@@ -84,10 +84,9 @@ def test_dracut_leaves_out_unused_modules(dpkg, initramfs):
     cryptsetup are installed, so dracut would otherwise add them."""
     if not dpkg.is_installed("dracut"):
         pytest.skip("initramfs-tools image")
-    unused = ("usr/sbin/plymouthd", "usr/bin/plymouth", "usr/sbin/dmsetup",
-              "usr/sbin/crypt-run-generator")
-    present = [p for p in unused if not has(initramfs, p)]
-    assert not present, present
+    names = {p.rsplit("/", 1)[-1] for p in initramfs}  # by name: bin/sbin moves
+    present = {"plymouthd", "plymouth", "dmsetup", "crypt-run-generator"} & names
+    assert not present, sorted(present)
 
 
 def test_plymouth_rebuilds_with_installed_generator(rootfs: Path):
