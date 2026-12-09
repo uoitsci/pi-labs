@@ -80,7 +80,7 @@ def test_one_initramfs_generator(dpkg, etc: Path):
 
 def test_dracut_leaves_out_unused_modules(dpkg, initramfs):
     """No splash and no encrypted or device-mapper root, so dracut must leave
-    those modules out (otsci-dracut's omit_dracutmodules): plymouth and
+    those modules out (image/netboot's omit_dracutmodules): plymouth and
     cryptsetup are installed, so dracut would otherwise add them."""
     if not dpkg.is_installed("dracut"):
         pytest.skip("initramfs-tools image")

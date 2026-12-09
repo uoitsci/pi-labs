@@ -34,19 +34,12 @@ SYS=layer/otsci-system.d/hooks/customize10-otsci-system
 DESK=layer/otsci-desktop.d/hooks/customize20-otsci-desktop
 NET=layer/otsci-netboot.d/hooks/customize50-otsci-netboot
 
-# ---- Kept after the first round (2026-12-09) ----------------------------------------
-mutant image-sd-stock sd build "image/sd: image-rpios without initramfs-tools (with dracut)"
-mut_image_sd_stock() {
-    subst config/otsci-sd.yaml 'layer: otsci-image-sd' 'layer: image-rpios'
-    subst config/otsci-sd.yaml '^  otsci_sd: otsci-sd$' '  otsci_sd: otsci-sd
-  otsci_dracut: otsci-dracut'
-}
+# ---- Kept after the first round (2026-12-09) -----------------------------------------
+mutant update-initramfs netboot build "update-initramfs for trixie's dracut (plymouth calls it)"
+mut_update_initramfs() { rm image/netboot/image.d/essential.overlay/usr/sbin/update-initramfs; }
 
-mutant update-initramfs sd build "update-initramfs for trixie's dracut (plymouth calls it)"
-mut_update_initramfs() { rm layer/otsci-dracut.d/essential.overlay/usr/sbin/update-initramfs; }
-
-mutant dracut-omit sd test_dracut_leaves_out_unused_modules "dracut: no plymouth, crypt, dm modules"
-mut_dracut_omit() { drop layer/otsci-dracut.d/device/dracut.conf.d/50-otsci.conf '^omit_dracutmodules'; }
+mutant dracut-omit netboot test_dracut_leaves_out_unused_modules "dracut: no plymouth, crypt, dm modules"
+mut_dracut_omit() { drop image/netboot/image.d/device/dracut.conf.d/50-otsci-netboot.conf '^omit_dracutmodules'; }
 
 mutant sudoers-mode sd test_sudoers_permissions "sudoers.d rule 0440 (mkuser leaves it 0644)"
 mut_sudoers_mode() { drop $SYS 'chmod 0440'; }
@@ -166,11 +159,3 @@ mut_initramfs_readable() { drop image/netboot/image.d/hooks/postimage10-tarball 
 
 mutant nfs-root netboot test_nfs_root_path "kernel command line: NFS root, RAM overlay"
 mut_nfs_root() { rm image/netboot/image.d/hooks/preimage10-nfsroot; }
-
-# ---- Requirement probes: is the reason for a hack real? -------------------------------
-# SD with stock image-rpios and initramfs-tools: drops dracut from SD and with
-# it the image/sd copy. Dracut on SD was chosen for one layer stack (72b63c0),
-# not for a function; survived = no test needs dracut on SD (2026-12-09:
-# survived, 37/37 boot tests; README decision 2).
-mutant sd-initramfs-tools sd survived "dracut on SD (needs the image/sd copy)"
-mut_sd_initramfs_tools() { subst config/otsci-sd.yaml 'layer: otsci-image-sd' 'layer: image-rpios'; }

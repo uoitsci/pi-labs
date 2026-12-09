@@ -63,11 +63,11 @@ layer/otsci-jupyter.yaml    JupyterLab etc. (uv)
 layer/otsci-session.yaml    power-cut hardening
 layer/otsci-netboot.yaml    LDAP users,
                             SSHFS homes, no local account
-layer/otsci-dracut.yaml     dracut as the initramfs generator (both layouts)
 layer/otsci-sd.yaml         SD/USB only: the root grows to fill the card
-image/sd/                   "image" layout for SD/USB: image-rpios with dracut
-image/netboot/              "image" layout for netboot: dracut NFS modules, NFS
-                            kernel command line, rootfs tarball (no disk image)
+image/netboot/              "image" layout for netboot: dracut with its NFS and
+                            overlay modules, NFS kernel command line, rootfs
+                            tarball (no disk image). SD/USB uses rpi-image-gen's
+                            own image-rpios unchanged.
 layer/*.d/customize.overlay files each layer installs (applied by rpi-image-gen)
 lib/conf.sh                 edit helpers for stock files with no drop-in point
 mutate/                     mutation tests of the layers (run.sh, mutants.sh)
@@ -134,28 +134,19 @@ Layer variables, set in the config files (defaults in the layers' headers;
 - **Netboot** has no disk image: `image/netboot` puts
   `root=nfs4:<server>:<path> ip=dhcp rootovl` on the kernel command line and
   packs the root filesystem into a tarball for the server.
-- **dracut initramfs on both images** (`layer/otsci-dracut.yaml`, required by
-  both layouts), installed with the other packages, so every layer's dracut
-  files go in (rpi-storage-binder only adds its root-by-label module if dracut
-  is there when its hook runs). rpi-image-gen's `customize60-dracut` builds it
-  from each layer's `device/dracut.conf.d` (not host-only: one initramfs for
-  every Pi 5 and boot medium). Two things stood in the way:
-  - Debian's `plymouth-update-initrd`, which `plymouth-set-default-theme -R`
-    runs from the desktop splash package's postinst (pulled in by
-    `rpd-common`), calls initramfs-tools' `update-initramfs` unconditionally.
-    Trixie's dracut (106) has none; Debian's dracut ships one from 107 (forky).
-    `otsci-dracut` ships that one command before any package installs
-    (`essential.overlay/usr/sbin/update-initramfs`): from a package script it
-    defers to dracut's `update-initramfs` trigger, so the initramfs builds once.
-    Delete it on a dracut with its own.
-  - `image-rpios` lists `initramfs-tools` as a package, which conflicts with
-    dracut and apt can't take back (an `initramfs-tools-` removal in the same
-    package list loses to the explicit install, whatever the order). `image/sd` is a copy of `image-rpios` 2.5.0
-    without that line and its initramfs-tools hook (its dracut module was
-    already there): diff it against `../rpi-image-gen/image/mbr/simple_dual`
-    when updating the submodule. Upstream could simply drop that line (the
-    kernel's dependency still installs initramfs-tools unless a layer asks for
-    dracut), which would make the copy unnecessary.
+- **Initramfs**: SD/USB uses `image-rpios` as it is, with initramfs-tools
+  (as Raspberry Pi OS). Netboot uses dracut (`image/netboot`), installed with
+  the other packages; rpi-image-gen's `customize60-dracut` builds it from each
+  layer's `device/dracut.conf.d` (not host-only: one initramfs for every lab
+  Pi 5). Debian's `plymouth-update-initrd`, which `plymouth-set-default-theme
+  -R` runs from the desktop splash package's postinst (pulled in by
+  `rpd-common`), calls initramfs-tools' `update-initramfs` unconditionally;
+  trixie's dracut (106) has none (Debian's ships one from 107, forky). The
+  netboot layout ships that one command before any package installs
+  (`image.d/essential.overlay/usr/sbin/update-initramfs`): from a package
+  script it defers to dracut's trigger, so the initramfs builds once. Delete
+  it on a dracut with its own. (Until 2026-12-09 SD used dracut too, through a
+  copy of `image-rpios` without its initramfs-tools line; nothing needed it.)
 - **Netboot root**: `image/netboot` adds dracut's `nfs` and
   `network-manager` modules, which mount the root over NFSv4 (read-only), and
   `overlay-root` (`rootovl`), which puts a RAM overlay on top. That replaces
@@ -201,8 +192,7 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 
 | Workaround | Why | Upstream fix |
 |---|---|---|
-| `image/sd` copy of `image-rpios` (BSD-3-Clause: its `LICENSE` copied with it) | hardcodes initramfs-tools | drop that line: the kernel's `initramfs-tools \| linux-initramfs-tool` dependency still picks it by default |
-| `update-initramfs` for dracut (`otsci-dracut`) | plymouth calls it unconditionally; trixie's dracut has none | dracut 107+ (forky) |
+| `update-initramfs` for dracut (netboot) | plymouth calls it unconditionally; trixie's dracut has none | dracut 107+ (forky) |
 | sudoers.d `chmod 0440` (`otsci-system`) | `bin/mkuser` writes it with the default umask | `chmod 0440` in mkuser |
 | `user1passhash` for `science` | the password policy rejects the shared password | none needed (supported variable) |
 | `update-locale` (`otsci-system`) | `locale-base` sets `LANG=C.UTF-8` by design | none (deliberate) |
@@ -222,7 +212,7 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | Netboot root filesystem | 2.6 GB, 939 packages | 5.6 GB, 1659 packages |
 | Netboot tarball (zstd) | 892 MB | — |
 | SD/USB image | 4.5 GB raw (3.3 GB allocated; 866 MB zstd); 2.5 GB rootfs, 932 packages | — |
-| Initramfs (dracut) | netboot 33 MB, SD 20 MB (22 MB with initramfs-tools) | — |
+| Initramfs | netboot 33 MB (dracut), SD 22 MB (initramfs-tools; 20 MB with dracut) | — |
 
 Tests (shared `../otsci/tests`, 2026-12-09): spec SD 78 passed, 9 skipped
 (netboot-only, Firefox-only, other root forms); netboot 80 passed, 7 skipped;
@@ -249,6 +239,8 @@ Still to check on a Pi:
   NetworkManager in the running system keeps the interface the root is on
   (the initramfs's NetworkManager hands it over);
 - netboot: `/etc/resolv.conf` has the campus DNS servers after boot;
+- SD again since it moved to initramfs-tools (2026-12-09): the root mounts by
+  PARTUUID and grows (the Pi 500 boot above was with dracut);
 - USB: the same image boots from a USB drive;
 - Chromium with a real lab notebook on a 2 GB Pi.
 - netboot: X11 programs (IDLE, through Xwayland): Xwayland's `.Xauthority`
@@ -259,12 +251,11 @@ Still to check on a Pi:
 ## Decisions
 
 1. **One browser: Chromium.** Done.
-2. **dracut on both images** (netboot with `rootovl`, not `systemd.volatile`;
-   SD/USB through our copy of `image-rpios`: see above).
-   On SD it is a choice (one generator for both), not a need: with stock
-   `image-rpios` and initramfs-tools the SD image passes every spec and boot
-   test (mutant `sd-initramfs-tools`, 2026-12-09); that would drop the
-   `image/sd` copy, at the cost of a boot test on hardware.
+2. **dracut on netboot only** (with `rootovl`, not `systemd.volatile`). SD/USB
+   uses stock `image-rpios` with initramfs-tools (2026-12-09): dracut there
+   was a choice (one generator for both), not a need, and cost a copy of the
+   whole image layout; with initramfs-tools the SD image passes every spec and
+   boot test.
 3. **One layer stack** for both images: the SD image is the common stack
    plus its disk layout and local account; netboot adds one layer
    (`otsci-netboot`). Still two full builds, not one root filesystem: building

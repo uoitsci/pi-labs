@@ -7,7 +7,7 @@
 #  the server, which exports it read-only and serves its /boot/firmware over
 #  TFTP.
 # X-Env-Layer-Version: 1.0.0
-# X-Env-Layer-Requires: image-base,otsci-dracut
+# X-Env-Layer-Requires: image-base
 # X-Env-Layer-Provides: image
 #
 # X-Env-VarPrefix: image
@@ -29,5 +29,8 @@
 ---
 mmdebstrap:
   packages:
-    # dracut's nfs module (otsci-dracut installs dracut itself)
+    # dracut, not initramfs-tools: its nfs and overlay-root modules mount the
+    # NFS root with a RAM overlay (pi-gen needs overlayroot and a hook for that).
+    # Installed with the packages, so every layer's dracut files go in.
+    - dracut
     - dracut-network

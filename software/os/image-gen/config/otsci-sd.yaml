@@ -16,7 +16,7 @@ device:
   user1sudo: nopasswd
 
 image:
-  layer: otsci-image-sd
+  layer: image-rpios
   name: otsci
   boot_part_size: 512M
   devid_scheme: partuuid

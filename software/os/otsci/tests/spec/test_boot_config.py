@@ -72,10 +72,17 @@ def test_machine_id_empty(etc: Path):
     assert not dbus.exists() or (dbus.is_symlink() and os.readlink(dbus) == "/etc/machine-id")
 
 
-def test_root_grows_to_fill_disk(rootfs: Path, is_netboot):
-    """SD/USB image (rpi-image-gen): the root grows to fill the card or drive
-    at boot (growpart, then systemd-growfs-root)."""
-    if is_netboot or not (rootfs / "usr/bin/dracut").exists():
-        pytest.skip("netboot, or pi-gen image (initramfs-tools; grows in its initramfs)")
-    assert (rootfs / "etc/systemd/system/sysinit.target.wants/otsci-growroot.service").is_symlink()
+def test_root_grows_to_fill_disk(rootfs: Path, boot_firmware: Path, is_netboot):
+    """SD/USB image: the root grows to fill the card or drive at first boot,
+    one way or the other."""
+    if is_netboot:
+        pytest.skip("netboot")
+    wants = rootfs / "etc/systemd/system/sysinit.target.wants"
+    if "resize" in (boot_firmware / "cmdline.txt").read_text().split():
+        # Raspberry Pi OS (pi-gen): initramfs-tools' resize_early grows the
+        # partition, rpi-resize.service the file system
+        assert (wants / "rpi-resize.service").is_symlink()
+        return
+    # rpi-image-gen: otsci-growroot.service (growpart, then systemd-growfs-root)
+    assert (wants / "otsci-growroot.service").is_symlink()
     assert (rootfs / "usr/bin/growpart").exists()
