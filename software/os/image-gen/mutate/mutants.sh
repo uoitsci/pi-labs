@@ -5,14 +5,21 @@
 #
 # IMAGES: which builds the mod affects (sd, netboot or both).
 # EXPECT:
-#   <test>       killed by this test: a substring of "IMG:path::test", e.g.
-#                test_eeprom.py or sd:spec/test_desktop.py::test_clock_12_hour
+#   <test>       killed by this test: a substring of the failed test's id,
+#                "IMG:path::[Class::]test", e.g. test_eeprom.py or
+#                ::test_clock_12_hour (tests in a class have it in the id)
 #   build        the build fails without it
 #   build-fresh  the build fails without it, with an empty download cache
 #                (the mod fills the cache, so a warm cache would hide it)
 #   killed       some test or the build fails
 #   survived     nothing notices: kept for a reason no test can see
 #   ?            not known yet: the first run says
+#
+# Known test gaps (2026-12-09): the mutants marked survived. No test notices
+# i2c-dev or the netboot-only mods (resolv.conf, no local user, lightdm, pam
+# groups and mounts, Chromium cache, netboot config.txt, initramfs mode);
+# netboot hasn't run on a Pi yet. A test for one turns it UNEXPECTED: then
+# set its EXPECT to that test.
 # Edit with drop FILE REGEX and subst FILE REGEX REPLACEMENT (run.sh; Python
 # regexes, so | is alternation; .* stays on one line unless the regex starts
 # with (?s)), or plain shell; each must change something. Check with -d.
@@ -62,13 +69,13 @@ mut_keyboard_pc104() {
 mutant eeprom sd test_eeprom.py "bootloader update: boot order, HDMI at once"
 mut_eeprom() { subst $SYS '(?s)\n# Pi 5 bootloader update.*' '\n'; }
 
-mutant cmdline sd test_boot_config.py::test_hdmi_configuration "kernel command line: no splash, HDMI forced on"
+mutant cmdline sd ::test_hdmi_configuration "kernel command line: no splash, HDMI forced on"
 mut_cmdline() { rm layer/otsci-system.d/for/linux-base/cmdline.d/50-otsci; }
 
-mutant config-txt sd test_boot_config.py::test_i2c_enabled "config.txt: I2C, no rainbow splash"
+mutant config-txt sd ::test_i2c_enabled "config.txt: I2C, no rainbow splash"
 mut_config_txt() { rm layer/otsci-system.d/for/rpi-boot-firmware/config.txt.d/50-otsci; }
 
-mutant i2c-dev sd '?' "i2c-dev loaded at boot (/dev/i2c-*)"
+mutant i2c-dev sd survived "i2c-dev loaded at boot (/dev/i2c-*)"
 mut_i2c_dev() { rm layer/otsci-system.d/customize.overlay/etc/modules-load.d/otsci-i2c.conf; }
 
 # ---- otsci-desktop --------------------------------------------------------------------
@@ -92,7 +99,10 @@ mutant setuptools sd killed "python3-setuptools: unicorn imports distutils"
 mut_setuptools() { subst layer/otsci-jupyter.yaml '^    - python3-setuptools$' '    - python3'; }
 
 mutant keystone sd build-fresh "keystone-engine wheel built and retagged"
-mut_keystone() { subst layer/otsci-jupyter.d/hooks/customize30-otsci-jupyter '(?s)\nif ! ls .*?\nfi\n' '\n'; }
+mut_keystone() {   # and no --find-links: uv goes to PyPI as without the mod
+    subst layer/otsci-jupyter.d/hooks/customize30-otsci-jupyter '(?s)\nif ! ls .*?\nfi\n' '\n'
+    subst layer/otsci-jupyter.d/hooks/customize30-otsci-jupyter ' --find-links "\$wheels"' ''
+}
 
 mutant jupyter-menu sd test_one_jupyterlab_menu_entry "the jupyterlab wheel's own menu entry removed"
 mut_jupyter_menu() { drop layer/otsci-jupyter.d/hooks/customize30-otsci-jupyter 'share/applications/jupyterlab.desktop'; }
@@ -124,34 +134,34 @@ mut_growroot() {
 mutant piserver-host netboot test_hosts_has_piserver "piserver in /etc/hosts"
 mut_piserver_host() { drop $NET 'append_once /etc/hosts piserver'; }
 
-mutant resolv netboot '?' "static resolv.conf with the campus DNS"
+mutant resolv netboot survived "static resolv.conf with the campus DNS"
 mut_resolv() { drop $NET 'resolv.conf'; }
 
-mutant no-local-user netboot '?' "device layer's user1 removed (LDAP users only)"
+mutant no-local-user netboot survived "device layer's user1 removed (LDAP users only)"
 mut_no_local_user() { drop $NET 'userdel'; }
 
-mutant lightdm-ldap netboot '?' "greeter hides users, Xauthority in system dir"
+mutant lightdm-ldap netboot survived "greeter hides users, Xauthority in system dir"
 mut_lightdm_ldap() { drop $NET 'lightdm.conf'; }
 
-mutant pam-group netboot '?' "LDAP users get the hardware groups (gpio, i2c...)"
+mutant pam-group netboot survived "LDAP users get the hardware groups (gpio, i2c...)"
 mut_pam_group() {
     drop $NET 'pam_group.so'
     subst $NET '(?s)\nappend_once /etc/security/group.conf .*?\nEOF\n' '\n'
 }
 
-mutant pam-mount netboot '?' "SSHFS home mounted at login"
+mutant pam-mount netboot survived "SSHFS home mounted at login"
 mut_pam_mount() { rm layer/otsci-netboot.d/customize.overlay/etc/security/pam_mount.conf.xml; }
 
 mutant zram netboot test_zram_swap "zram swap only (no swap file on NFS)"
 mut_zram() { rm layer/otsci-netboot.d/customize.overlay/etc/rpi/swap.conf.d/otsci-netboot.conf; }
 
-mutant netboot-no-disk-cache netboot '?' "Chromium disk cache off"
+mutant netboot-no-disk-cache netboot survived "Chromium disk cache off"
 mut_netboot_no_disk_cache() { rm layer/otsci-netboot.d/customize.overlay/etc/chromium.d/99-piserver-disable-cache; }
 
-mutant netboot-config-txt netboot '?' "netboot config.txt fragment"
+mutant netboot-config-txt netboot survived "netboot config.txt fragment"
 mut_netboot_config_txt() { rm layer/otsci-netboot.d/for/rpi-boot-firmware/config.txt.d/60-otsci-netboot; }
 
-mutant initramfs-readable netboot '?' "initramfs 0644 for the server's TFTP"
+mutant initramfs-readable netboot survived "initramfs 0644 for the server's TFTP"
 mut_initramfs_readable() { drop image/netboot/image.d/hooks/postimage10-tarball 'chmod 0644|dracut writes the initramfs 0600'; }
 
 mutant nfs-root netboot test_nfs_root_path "kernel command line: NFS root, RAM overlay"

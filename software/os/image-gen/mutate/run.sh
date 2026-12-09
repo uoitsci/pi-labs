@@ -85,7 +85,16 @@ for n in "${SEL[@]}"; do [ -n "${EXPECT[$n]:-}" ] || { echo "no mutant '$n' (-l 
 
 mkdir -p "$M/log"
 rm -f "$M"/log/*
-cleanup() { rm -rf "$M/src" "$M/sd" "$M/netboot" "$M/tmp" "$M/cache" "$M/artifacts"; }
+# rmtree DIR...: unmount what a failed build left mounted below, then delete
+rmtree() {
+    local d
+    for d in "$@"; do
+        [ -e "$d" ] || continue
+        findmnt -rn -o TARGET | grep -F "$d/" | sort -r | xargs -r -n1 umount -l || true
+        rm -rf "$d"
+    done
+}
+cleanup() { rmtree "$M/src" "$M/sd" "$M/netboot" "$M/tmp" "$M/cache" "$M/artifacts"; }
 trap cleanup EXIT
 log() { printf '%s %s\n' "$(date +%H:%M)" "$*" >&2; }
 
@@ -145,14 +154,14 @@ build() {  # build IMG LABEL [fresh-cache]: -> $M/IMG/chroot-*/filesystem
     local img=$1 label=$2 cache=$WORK/cache
     [ "$(free_gb)" -ge "$MIN_FREE_GB" ] \
         || { echo "only $(free_gb) GB free in $WORK (need $MIN_FREE_GB): make prune, or free space" >&2; exit 3; }
-    [ "${3:-}" = fresh-cache ] && { cache=$M/cache; rm -rf "$cache"; }
-    rm -rf "${M:?}/$img" "$M/tmp"
+    if [ "${3:-}" = fresh-cache ]; then cache=$M/cache; rmtree "$cache"; fi
+    rmtree "${M:?}/$img" "$M/tmp"
     mkdir -p "$M/$img" "$M/tmp" "$WORK/apt-cache"
     (cd "$RIG" && TMPDIR=$M/tmp ./rpi-image-gen build -S "$M/src" -c "$M/src/config/otsci-$img.yaml" \
         -B "$M/$img" -- IGconf_sys_apt_cachedir="$WORK/apt-cache" IGconf_sys_cachedir="$cache") \
         >"$M/log/$label-$img-build.log" 2>&1
     local rc=$?
-    rm -rf "$M/$img"/image-* "$M/$img"/deploy-* "$M/tmp"
+    rmtree "$M/$img"/image-* "$M/$img"/deploy-* "$M/tmp"
     return $rc
 }
 
@@ -173,7 +182,8 @@ baseline() {   # baseline IMG KIND
     local img=$1 kind=$2 root stamp f=$M/baseline-$1-$2
     root=$(ls -d "$WORK/$img"/chroot-*/filesystem 2>/dev/null | tail -1)
     [ -n "$root" ] || { echo "no $img build in $WORK/$img: make $img first" >&2; exit 3; }
-    stamp="$root $(stat -c %Y "$root")"
+    # which build, and which tests (a test change invalidates it)
+    stamp="$root $(stat -c %Y "$root") $(cd "$TESTS" && find spec boot -name '*.py' | sort | xargs cat | md5sum | cut -c1-12)"
     if [ ! -f "$f" ] || [ "$(head -1 "$f")" != "$stamp" ]; then
         log "baseline: $kind tests on $root"
         { echo "$stamp"; suite "$kind" "$root" "$M/log/baseline-$img-$kind.log"; } >"$f.new"
@@ -210,9 +220,9 @@ trial() {
             if [ -n "$new" ]; then FAILS+="$new"$'\n'; fi
             if [ "$stop" = y ] && [ -n "$FAILS" ]; then break 2; fi
         done
-        rm -rf "${M:?}/$img"
+        rmtree "${M:?}/$img"
     done
-    rm -rf "$M/sd" "$M/netboot"
+    rmtree "$M/sd" "$M/netboot"
     FAILS=$(printf '%s' "$FAILS" | sed '/^$/d')
     log "  -> ${FAILS:-nothing failed}"
 }
@@ -274,7 +284,7 @@ for n in "${alone[@]}"; do single "$n"; done
 
 # ---- Report ---------------------------------------------------------------------------
 unexpected=0
-{
+report() {
     printf '%-24s %-10s %-26s %s\n' MUTANT RESULT EXPECTED DETAIL
     for n in "${SEL[@]}"; do
         e=${EXPECT[$n]} r=${RESULT[$n]} flag=""
@@ -285,10 +295,13 @@ unexpected=0
             killed) [ "$r" = killed ] || flag="UNEXPECTED" ;;
             *) [ "$r" = killed ] && grep -qF -- "$e" <<<"${DETAIL[$n]}" || flag="UNEXPECTED" ;;
         esac
-        [ "$flag" = UNEXPECTED ] && unexpected=$((unexpected + 1))
+        if [ "$flag" = UNEXPECTED ]; then unexpected=$((unexpected + 1)); fi
         printf '%-24s %-10s %-26s %s %s\n' "$n" "$r" "$e" "${flag:+[$flag]}" "${DETAIL[$n]}"
     done
     echo
     echo "$T builds. survived = not needed, or no test covers it. Logs: $M/log"
-} | tee "$M/report.txt"
+    [ $unexpected -eq 0 ] || echo "$unexpected UNEXPECTED: a mod upstream made unnecessary, or a test gap"
+}
+report >"$M/report.txt"     # not in a pipe: it counts in this shell
+cat "$M/report.txt"
 [ $unexpected -eq 0 ]

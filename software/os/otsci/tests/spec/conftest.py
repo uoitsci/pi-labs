@@ -66,17 +66,13 @@ def etc(rootfs_path) -> Path:
     return rootfs_path / "etc"
 
 
-def nfs_root(cmdline: str) -> bool:
-    """The kernel command line mounts the root over NFS: pi-gen's kernel form
-    (root=/dev/nfs nfsroot=...) or dracut's (root=nfs4:server:/path)."""
-    return any(w == "root=/dev/nfs" or w.startswith(("root=nfs:", "root=nfs4:"))
-               for w in cmdline.split())
-
-
 @pytest.fixture(scope="session")
-def is_netboot(boot_firmware) -> bool:
-    """True for the netboot (piserver) rootfs, False for the standalone image."""
-    return nfs_root((boot_firmware / "cmdline.txt").read_text())
+def is_netboot(etc) -> bool:
+    """True for the netboot (piserver) rootfs, False for the standalone image:
+    the LDAP client both netboot builds install. Not the kernel command line,
+    which the netboot tests check: an image that lost its NFS root must fail
+    them, not skip them as standalone."""
+    return (etc / "nslcd.conf").exists()
 
 
 @pytest.fixture
