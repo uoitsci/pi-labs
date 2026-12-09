@@ -1,0 +1,14 @@
+[Unit]
+Description=Log why this Pi last powered off (PMIC events, e.g. under-voltage)
+Documentation=man:rpi-pmic
+# Pi 5 bootloader only; absent in containers and on older Pis
+ConditionPathExists=/proc/device-tree/chosen/power/power_reset
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rpi-pmic
+# rpi-pmic exits 1 when it reports an event, which is what we want logged
+SuccessExitStatus=1
+
+[Install]
+WantedBy=multi-user.target

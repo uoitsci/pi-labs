@@ -1,0 +1,81 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-system
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: OTU Science lab base: what the labs use (GPIO, I2C, SPI,
+#  ARM assembly, C, Python), Canadian English, kernel messages instead of a
+#  splash, HDMI forced on, and a Pi 5 EEPROM update that network boots first.
+#  (pi-gen: ../otsci/00-system)
+# X-Env-Layer-Requires: rpi-misc-utils,locale-config
+#
+# X-Env-VarPrefix: otsci
+#
+# X-Env-Var-eeprom_boot_order: 0xf721
+# X-Env-Var-eeprom_boot_order-Desc: BOOT_ORDER for the Pi 5 bootloader update
+#  shipped in /boot/firmware (applied at the next boot from local media).
+#  0xf721: network, SD card, USB, then retry.
+# X-Env-Var-eeprom_boot_order-Required: n
+# X-Env-Var-eeprom_boot_order-Valid: regex:^0x[0-9a-fA-F]{1,8}$
+# X-Env-Var-eeprom_boot_order-Set: y
+# METAEND
+---
+mmdebstrap:
+  # dpkg without an fsync per file while building (much faster in a VM); taken
+  # out of the image again, where a power cut mid-upgrade must not corrupt it
+  dpkgopts:
+    - force-unsafe-io
+  # The build container's hostname is the image's (Makefile); map it before the
+  # packages install so scripts that look it up (nslcd, sudo) don't wait on DNS.
+  # rpi-misc-skel writes the final /etc/hosts later.
+  essential-hooks:
+    - echo "127.0.1.1 $IGconf_device_hostname" >> "$1/etc/hosts"
+    # North American 104-key keyboard (locale-base preseeds the layout)
+    - echo keyboard-configuration keyboard-configuration/modelcode string pc104
+        | chroot $1 debconf-set-selections
+  cleanup-hooks:
+    - sed -i '/^force-unsafe-io$/d' "$1/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
+  packages:
+    # Platform: udev rules and groups for GPIO/I2C/SPI, swap, mDNS (rpi-eeprom
+    # and console-setup come from rpi-image-gen's device and locale layers)
+    - raspberrypi-sys-mods
+    - rpi-swap
+    - avahi-daemon
+    - keyboard-configuration
+    # Hardware access from Python and the shell
+    - gpiod
+    - python3-libgpiod
+    - python3-gpiozero
+    - python3-rpi-lgpio
+    - python3-spidev
+    - python3-smbus2
+    - i2c-tools
+    # Programming: C, ARM assembly (gdb), Python
+    - build-essential
+    - gdb
+    - cmake
+    - pkg-config
+    - python3
+    - python3-dev
+    - python3-pip
+    - python3-venv
+    - python-is-python3
+    - idle
+    - vim
+    - git
+    - man-db
+    - manpages
+    - manpages-dev            # C library pages: man 3 printf
+    # Everyday command line
+    - less
+    - bash-completion
+    - curl
+    - rsync
+    - htop
+    - psmisc
+    - usbutils
+    - file
+    - unzip
+    - zip
+    # Canadian English spelling
+    - hunspell-en-ca
+    - wcanadian

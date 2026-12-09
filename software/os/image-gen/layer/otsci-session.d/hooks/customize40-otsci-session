@@ -1,0 +1,11 @@
+#!/bin/bash
+# otsci-session ($1 is the rootfs). Its files (Chromium profile in RAM, room
+# for it in /run/user, the power-off reason unit) are in customize.overlay.
+set -eu
+ROOTFS_DIR=$1
+. "${LAYER_DIR}/../lib/conf.sh"
+
+# labwc expands ${VAR}; everything in the desktop session inherits this
+append_once /etc/xdg/labwc/environment otsci-session <<'ENV'
+XDG_CACHE_HOME=${XDG_RUNTIME_DIR}/cache
+ENV

@@ -7,13 +7,22 @@ boot/test_power_cut.py.
 import json
 from pathlib import Path
 
+import pytest
+
+
+@pytest.fixture
+def firefox(rootfs: Path):
+    """Firefox-only checks: the rpi-image-gen build ships Chromium alone."""
+    if not (rootfs / "usr/lib/firefox").exists():
+        pytest.skip("Firefox not installed")
+
 
 def _diversions(rootfs: Path) -> dict[str, str]:
     lines = (rootfs / "var/lib/dpkg/diversions").read_text().splitlines()
     return {lines[i]: lines[i + 1] for i in range(0, len(lines) - 2, 3)}
 
 
-def test_firefox_launcher_diverted_and_wrapped(rootfs: Path):
+def test_firefox_launcher_diverted_and_wrapped(rootfs: Path, firefox):
     assert _diversions(rootfs).get("/usr/bin/firefox") == "/usr/bin/firefox.real"
     assert (rootfs / "usr/bin/firefox.real").is_symlink()
     wrapper = rootfs / "usr/bin/firefox"
@@ -28,7 +37,7 @@ def test_chromium_profile_in_ram(etc: Path):
     assert "--user-data-dir=$XDG_RUNTIME_DIR/chromium" in text
 
 
-def test_firefox_policy(etc: Path):
+def test_firefox_policy(etc: Path, firefox):
     policies = json.loads((etc / "firefox/policies/policies.json").read_text())["policies"]
     assert policies["DontCheckDefaultBrowser"] is True
     assert policies["OverrideFirstRunPage"] == ""
@@ -72,6 +81,15 @@ def test_jupyterlab_autostart_and_menu(etc: Path, rootfs: Path):
     for entry in [etc / "xdg/autostart/otsci-jupyterlab.desktop",
                   rootfs / "usr/share/applications/otsci-jupyterlab.desktop"]:
         assert "Exec=jupyter-lab" in entry.read_text().splitlines()
+
+
+def test_one_jupyterlab_menu_entry(rootfs: Path):
+    """Only our menu entry: not also the one the jupyterlab wheel ships."""
+    entries = [p for d in ("usr/share/applications", "usr/local/share/applications")
+               for p in (rootfs / d).glob("*.desktop")
+               if "Name=JupyterLab" in p.read_text().splitlines()
+               and "NoDisplay=true" not in p.read_text().splitlines()]
+    assert [p.name for p in entries] == ["otsci-jupyterlab.desktop"], entries
 
 
 def test_launcher_recovers_notebooks(rootfs: Path):

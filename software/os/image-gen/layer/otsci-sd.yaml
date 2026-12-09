@@ -1,0 +1,16 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-sd
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: SD card / USB image (TA kits): the root fills the card or
+#  drive. At boot otsci-growroot.service grows the root partition with
+#  growpart (online; nothing to do once it is full size), then
+#  systemd-growfs-root grows the file system. rpi-image-gen's SD layout
+#  doesn't grow the root by itself.
+# METAEND
+---
+mmdebstrap:
+  packages:
+    - cloud-guest-utils   # growpart
+  customize-hooks:
+    - $BDEBSTRAP_HOOKS/enable-units "$1" otsci-growroot

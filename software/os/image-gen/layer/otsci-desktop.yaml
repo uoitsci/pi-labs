@@ -1,0 +1,26 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-desktop
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: Raspberry Pi desktop (Wayland/labwc core only: no office,
+#  media, graphics or camera bundles), Chromium, Ontario Tech
+#  branding, US keyboard in the session and greeter.
+# X-Env-Layer-Requires: otsci-system
+# METAEND
+---
+mmdebstrap:
+  packages:
+    - rpd-wayland-core
+    - pixtrix-theme
+    - pixtrix-icons
+    - fonts-nunito-sans
+    - fonts-liberation2
+    - rpd-wallpaper
+    - gui-screenshot          # Print key (labwc rc.xml); pulls grim, slurp
+    # A few desktop utilities from rpd-utilities: a plain text editor, a task
+    # manager to kill a stuck program (2 GB RAM), a calculator with bin/hex
+    - mousepad
+    - lxtask
+    - galculator
+    - chromium
+    - rpi-chromium-mods

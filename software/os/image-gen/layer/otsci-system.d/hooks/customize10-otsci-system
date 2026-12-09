@@ -1,0 +1,34 @@
+#!/bin/bash
+# otsci-system: settings that need the installed packages ($1 is the rootfs).
+set -eu
+ROOTFS_DIR=$1
+. "${LAYER_DIR}/../lib/conf.sh"
+
+# rpi-image-gen's mkuser writes user1's sudo rule with the default umask (its
+# build-user layer does chmod 440 on its own rule); sudoers.d files are 0440
+find "$1/etc/sudoers.d" -type f -exec chmod 0440 {} +
+
+# Default locale: Canadian English. rpi-image-gen's locale layer generates the
+# locale (IGconf_locale_default) but deliberately sets LANG=C.UTF-8, LANGUAGE=C
+# (/etc/locale.conf; /etc/default/locale links to it). LANGUAGE alone: unset it.
+chroot "$1" update-locale LANG="${IGconf_locale_default}" LANGUAGE
+
+# lgpio needs a writable working directory (https://github.com/joan2937/lg/issues/12).
+# /etc/environment: every PAM session (desktop, terminals, SSH, Jupyter kernels).
+echo "LG_WD=/tmp" | append_once /etc/environment otsci-lgpio
+
+# Pi 5 bootloader update, applied on the next boot from local media:
+# boot order (IGconf_otsci_eeprom_boot_order), HDMI ready immediately
+cat > "$1/tmp/eeprom-config.txt" <<EOF
+[all]
+BOOT_ORDER=${IGconf_otsci_eeprom_boot_order}
+HDMI_DELAY=0
+DISABLE_HDMI=0
+EOF
+chroot "$1" sh -eu -c '
+    # newest stable release, by the date in the name (the package gives every
+    # file the same mtime); the channel rpi-eeprom-update compares against
+    bin=$(ls /lib/firmware/raspberrypi/bootloader-2712/default/pieeprom-*.bin | sort | tail -1)
+    rpi-eeprom-config --config /tmp/eeprom-config.txt --out /boot/firmware/pieeprom.upd "$bin"
+    rpi-eeprom-digest -i /boot/firmware/pieeprom.upd -o /boot/firmware/pieeprom.sig
+    rm -f /tmp/eeprom-config.txt'

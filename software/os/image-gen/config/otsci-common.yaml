@@ -1,0 +1,31 @@
+# Shared by otsci-sd.yaml and otsci-netboot.yaml: Pi 5, Canadian English,
+# Raspberry Pi OS packages on a minimal Debian Trixie base, our layers.
+# Layers are a mapping (not a list) so the including configs can add to it.
+device:
+  layer: rpi5
+  hostname: otsci
+
+locale:
+  default: en_CA.UTF-8
+  keyboard_keymap: us
+  keyboard_layout: English (US)
+  timezone: America/Toronto
+
+sbom:
+  enable: n
+
+layer:
+  base: debian-trixie-arm64
+  locale_gen: locale-gen
+  rpi_apt: rpi-debian-trixie
+  rpi_essential: rpi-essential-base
+  rpi_utils: rpi-misc-utils
+  rpi_skel: rpi-misc-skel
+  time: systemd-timesyncd
+  network: network-manager
+  wifi_regulatory: wireless-regulatory
+  ssh: openssh-server
+  otsci_system: otsci-system
+  otsci_desktop: otsci-desktop
+  otsci_jupyter: otsci-jupyter
+  otsci_session: otsci-session

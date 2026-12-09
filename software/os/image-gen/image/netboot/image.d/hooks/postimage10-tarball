@@ -1,0 +1,12 @@
+#!/bin/bash
+# Pack the NFS root for the server ($1 is the output directory). Unpack with:
+#   tar --numeric-owner --xattrs --xattrs-include='*' -xpf <tarball> -C <nfs_path>
+set -eu
+
+# dracut writes the initramfs 0600; the server's TFTP daemon must read it
+chmod 0644 "${IGconf_target_path}"/boot/firmware/initramfs*
+
+out="$1/${IGconf_image_name}.tar.zst"
+tar -C "${IGconf_target_path}" --numeric-owner --xattrs --xattrs-include='*' \
+    --one-file-system -cpf - . | zstd -T0 -q -o "$out" -f
+echo "NFS root: $out ($(du -h "$out" | cut -f1))"

@@ -1,0 +1,4 @@
+# Lab netboot clients: wired only, no SD card to poll for
+dtoverlay=disable-wifi
+dtoverlay=disable-bt
+dtparam=sd_poll_once

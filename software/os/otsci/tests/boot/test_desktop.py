@@ -42,9 +42,11 @@ def test_session_components_running(desktop, guest, user):
 
 
 def test_session_environment(desktop, guest):
-    """The panel inherits the session env: locale and keyboard must be Canadian/US."""
+    """The panel inherits the session env: locale and keyboard must be Canadian/US,
+    and lgpio's working directory (/etc/environment) must reach the session."""
     env = guest.environ(desktop["wf-panel-pi"])
     assert env.get("LANG") == "en_CA.UTF-8", env.get("LANG")
+    assert env.get("LG_WD") == "/tmp", env.get("LG_WD")
     assert env.get("XKB_DEFAULT_LAYOUT") == "us", env.get("XKB_DEFAULT_LAYOUT")
     assert env.get("XKB_DEFAULT_MODEL") == "pc104", env.get("XKB_DEFAULT_MODEL")
 
@@ -55,21 +57,22 @@ def test_no_admin_prompt_at_login(desktop, guest):
     assert since in ("", "0"), "packagekit was activated during the desktop session"
 
 
-def test_jupyterlab_opens_at_login(desktop, guest, user):
-    """otsci-jupyterlab.desktop autostarts JupyterLab, which opens Firefox."""
-    procs = wait_for(lambda: (p := guest.processes(user)) and "firefox" in p and p, timeout=120)
-    assert procs and "jupyter-lab" in " ".join(
-        guest.run(f"ps -o args= -u {user}").stdout.splitlines()), procs
+def test_jupyterlab_opens_at_login(desktop, guest, user, browser):
+    """otsci-jupyterlab.desktop autostarts JupyterLab, which opens the browser."""
+    assert wait_for(lambda: browser.pid(guest, user), timeout=120), guest.processes(user)
+    assert "jupyter-lab" in " ".join(
+        guest.run(f"ps -o args= -u {user}").stdout.splitlines()), guest.processes(user)
 
 
-# Lab Pis have 2 GB. The host running these tests has more, and Firefox sizes
-# its caches to it, so this is a regression guard (an upstream extension or
-# service creeping in), not a proof the session fits; measured ~1.1 GB.
+# Lab Pis have 2 GB. The host running these tests has more, and browsers size
+# their caches to it, so this is a regression guard (an upstream extension or
+# service creeping in), not a proof the session fits; measured ~1.1 GB with
+# Firefox (pi-gen).
 MEMORY_BUDGET_MB = 1400
 
 
-def test_session_memory_budget(desktop, guest, user, artifacts):
-    wait_for(lambda: "firefox" in guest.processes(user), timeout=120)
+def test_session_memory_budget(desktop, guest, user, artifacts, browser):
+    assert wait_for(lambda: browser.pid(guest, user), timeout=120), "browser did not start"
     time.sleep(20)
     out = guest.run(r"""for p in /proc/[0-9]*; do
         pss=$(awk '/^Pss:/{print $2}' $p/smaps_rollup 2>/dev/null)
@@ -81,12 +84,12 @@ def test_session_memory_budget(desktop, guest, user, artifacts):
     total = sum(per.values())
     top = sorted(per.items(), key=lambda kv: -kv[1])[:15]
     (artifacts / "session-memory.txt").write_text(
-        f"total PSS {total} MB\n" + "\n".join(f"{mb:5d} {n}" for n, mb in top) + "\n")
+        f"{browser.name}: total PSS {total} MB\n" + "\n".join(f"{mb:5d} {n}" for n, mb in top) + "\n")
     assert total < MEMORY_BUDGET_MB, f"session uses {total} MB: {top}"
 
 
 def test_screenshot(desktop, guest, user, artifacts):
-    time.sleep(15)   # let JupyterLab finish loading in Firefox
+    time.sleep(15)   # let JupyterLab finish loading in the browser
     # Not /tmp: that's a tmpfs in the guest, invisible from the host
     res = guest.run(f"WAYLAND_DISPLAY=wayland-0 grim /home/{user}/desktop.png", user=user)
     assert res.returncode == 0, res.stderr

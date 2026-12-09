@@ -1,0 +1,27 @@
+# OTU Science SD card / USB image (TA kits, standalone use)
+#   make sd   ->  work volume: image-otsci-*/otsci.img
+# Root and boot are found by PARTUUID (as on Raspberry Pi OS), so the same image
+# boots from an SD card or a USB drive. The layout's default, by-slot, only
+# names partitions on the device the bootloader reports, and rpi-storage-binder
+# only knows SD/eMMC and NVMe boot modes, not USB.
+include:
+  file: otsci-common.yaml
+
+device:
+  user1: science
+  # Password "science" (shared, as on the pi-gen image). rpi-image-gen's policy
+  # rejects it in plain text (needs 8+ chars, mixed case, digit, symbol), so
+  # it is given pre-hashed: openssl passwd -6 science
+  user1passhash: '$6$BuZPgYnf.iUh5VfK$.43LidjUZt2g4pBkJr76RNNsTkNLQqmrmcWziuG8Dn3d2t6hg172pPsw9cwX7Kies0dtmRORXRBan4hjyqig./'
+  user1sudo: nopasswd
+
+image:
+  layer: image-rpios
+  name: otsci
+  boot_part_size: 512M
+  devid_scheme: partuuid
+  root_part_size: 150%
+
+layer:
+  # The root grows to fill the card or drive (first boot)
+  otsci_sd: otsci-sd

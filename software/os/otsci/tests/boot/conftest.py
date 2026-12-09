@@ -43,7 +43,11 @@ def guest(request, artifacts):
     g.state = g.start()
     # Keep the user's systemd instance and /run/user/<uid> alive between the
     # short `su -l` sessions the tests use (LightDM would hold a session open).
-    g.run(f"loginctl enable-linger {USER}", check=True)
+    try:
+        g.enable_linger(USER)
+    except Exception:
+        g.stop()   # or the next module's guest finds its ports (rpcbind) taken
+        raise
     yield g
     (artifacts / f"boot-journal-{request.module.__name__.split('.')[-1]}.txt").write_text(
         g.run("journalctl -b --no-pager -o short-monotonic", timeout=60).stdout)
@@ -53,3 +57,40 @@ def guest(request, artifacts):
 @pytest.fixture(scope="session")
 def user():
     return USER
+
+
+class Browser:
+    """The image's default browser (x-www-browser): what JupyterLab opens.
+
+    pi-gen ships Firefox, the rpi-image-gen build Chromium; both keep their
+    profile in RAM (otsci/03-session, image-gen otsci-session layer).
+    """
+    KNOWN = {
+        # comm names, profile argument, files a profile written to the home
+        # would leave, its disk cache dir on the home (if XDG_CACHE_HOME were ignored)
+        "firefox": (("firefox", "firefox-bin"), "--profile {run}/firefox",
+                    "~/.mozilla ~/.config/mozilla -name prefs.js", "~/.cache/mozilla"),
+        "chromium": (("chromium",), "--user-data-dir={run}/chromium",
+                     "~/.config/chromium -name Preferences", "~/.cache/chromium"),
+    }
+
+    def __init__(self, name: str):
+        assert name in self.KNOWN, f"unknown default browser {name!r}"
+        self.name = name
+        self.procs, self._profile_arg, self.home_profile_find, self.home_cache = self.KNOWN[name]
+
+    def profile_arg(self, run: str) -> str:
+        return self._profile_arg.format(run=run)
+
+    def pid(self, guest, user):
+        procs = guest.processes(user)
+        return next((procs[p] for p in self.procs if p in procs), None)
+
+
+@pytest.fixture(scope="session")
+def browser(request) -> Browser:
+    rootfs = request.config.getoption("--boot-rootfs")
+    if not rootfs:
+        pytest.skip("no --boot-rootfs given")
+    link = Path(rootfs) / "etc/alternatives/x-www-browser"
+    return Browser(Path(os.readlink(link)).name)

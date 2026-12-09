@@ -1,0 +1,48 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-netboot
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: Lab netboot client: LDAP users with SSHFS homes from the
+#  lab server (piserver), no local account, per-boot identity (machine-id, SSH
+#  host keys), zram swap, campus DNS. The NFS root and its RAM overlay come from
+#  the image layout (image/netboot). (pi-gen: ../piserver/00-netboot)
+# X-Env-Layer-Requires: otsci-session
+#
+# X-Env-VarPrefix: lab
+#
+# X-Env-Var-server: 172.16.192.138
+# X-Env-Var-server-Desc: Address of the lab server, known to the clients as
+#  piserver: LDAP accounts and SSHFS home directories.
+# X-Env-Var-server-Required: n
+# X-Env-Var-server-Valid: string
+# X-Env-Var-server-Set: y
+#
+# X-Env-Var-ldap_base: dc=raspberrypi,dc=local
+# X-Env-Var-ldap_base-Desc: LDAP search base of the lab server's accounts.
+# X-Env-Var-ldap_base-Required: n
+# X-Env-Var-ldap_base-Valid: string
+# X-Env-Var-ldap_base-Set: y
+#
+# X-Env-Var-dns: 205.211.180.196 205.211.181.196
+# X-Env-Var-dns-Desc: Campus DNS servers (space separated) for
+#  /etc/resolv.conf.
+# X-Env-Var-dns-Required: n
+# X-Env-Var-dns-Valid: string
+# X-Env-Var-dns-Set: y
+# METAEND
+---
+mmdebstrap:
+  essential-hooks:
+    - |-
+      chroot $1 debconf-set-selections <<EOF
+      nslcd nslcd/ldap-uris string ldap://piserver
+      nslcd nslcd/ldap-base string ${IGconf_lab_ldap_base}
+      libnss-ldapd libnss-ldapd/nsswitch multiselect group, passwd, shadow
+      EOF
+  packages:
+    - nfs-common
+    - nslcd
+    - libnss-ldapd
+    - libpam-ldapd
+    - sshfs
+    - libpam-mount

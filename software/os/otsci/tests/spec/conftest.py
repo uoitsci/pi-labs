@@ -68,8 +68,11 @@ def etc(rootfs_path) -> Path:
 
 @pytest.fixture(scope="session")
 def is_netboot(etc) -> bool:
-    """True for the netboot (piserver) rootfs, False for the standalone image."""
-    return (etc / "overlayroot.local.conf").exists()
+    """True for the netboot (piserver) rootfs, False for the standalone image:
+    the LDAP client both netboot builds install. Not the kernel command line,
+    which the netboot tests check: an image that lost its NFS root must fail
+    them, not skip them as standalone."""
+    return (etc / "nslcd.conf").exists()
 
 
 @pytest.fixture

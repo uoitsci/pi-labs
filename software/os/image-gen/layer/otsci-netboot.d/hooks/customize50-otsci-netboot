@@ -1,0 +1,26 @@
+#!/bin/bash
+# otsci-netboot ($1 is the rootfs): edits to stock files with no drop-in
+# point. Files (Chromium cache flags, zram swap, pam_mount for SSHFS homes) are
+# in customize.overlay; settings (IGconf_lab_*) in otsci-netboot.yaml.
+set -eu
+ROOTFS_DIR=$1
+. "${LAYER_DIR}/../lib/conf.sh"
+
+# --- Campus network -------------------------------------------------------------
+echo "${IGconf_lab_server}            piserver" | append_once /etc/hosts piserver
+# Campus DNS, in case NetworkManager doesn't write the DHCP servers here when it
+# takes over the interface the initramfs brought up (to check on a Pi). pi-gen's
+# kernel ip=dhcp never set resolv.conf, so there this was the only setting.
+rm -f "$1/etc/resolv.conf"
+printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
+
+# --- Login: LDAP users ----------------------------------------------------------------
+# No local accounts: drop the user rpi-image-gen's device layer always creates
+# (user1, with no sudo rule: user1sudo is left at none here)
+chroot "$1" userdel -r "${IGconf_device_user1}"
+# The greeter would list every LDAP account
+ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true
+insert_after /etc/pam.d/lightdm '^@include common-auth' 'auth       optional   pam_group.so'
+append_once /etc/security/group.conf piserver-hardware-groups <<'EOF'
+lightdm;*;*;Al0000-2400;dialout, audio, video, spi, i2c, gpio, plugdev, input
+EOF

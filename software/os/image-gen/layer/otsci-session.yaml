@@ -1,0 +1,14 @@
+# METABEGIN
+# X-Env-Layer-Name: otsci-session
+# X-Env-Layer-Category: otsci
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Desc: Make a power cut mid-session cheap: browser profiles and
+#  caches in RAM, room for them in /run/user, the PMIC
+#  power-off reason in the journal.
+# X-Env-Layer-Requires: otsci-jupyter
+# METAEND
+---
+mmdebstrap:
+  customize-hooks:
+    # Log the PMIC power-off reason at each boot (unit in customize.overlay)
+    - $BDEBSTRAP_HOOKS/enable-units "$1" otsci-power-reason
