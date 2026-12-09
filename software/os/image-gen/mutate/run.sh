@@ -144,8 +144,23 @@ for n in "${SEL[@]}"; do
             | grep -E '^[-+]|^diff' | grep -vE '^(\+\+\+|---) ' | sed "s#$HERE/##" || true
     fi
 done
-make_src "$M/src" "${SEL[@]}" || { echo "the mutants don't apply together" >&2; exit 2; }
-if [ "$CHECK" = y ]; then echo "${#SEL[@]} mutants apply, alone and together"; exit 0; fi
+# ---- Plan: which mutants share a build --------------------------------------------------
+named=() loose=() alone=()
+for n in "${SEL[@]}"; do
+    case ${EXPECT[$n]} in
+        survived|'?') loose+=("$n") ;;
+        build|build-fresh|killed) alone+=("$n") ;;
+        *) named+=("$n") ;;   # killed by the named test
+    esac
+done
+if [ "$EACH" = y ]; then alone+=("${named[@]}" "${loose[@]}"); named=() loose=(); fi
+# The groups must apply together as they will be built
+for g in named loose; do
+    eval "grp=(\"\${$g[@]}\")"
+    [ ${#grp[@]} -gt 1 ] || continue
+    make_src "$M/src" "${grp[@]}" || { echo "the $g group doesn't apply together: ${grp[*]}" >&2; exit 2; }
+done
+if [ "$CHECK" = y ]; then echo "${#SEL[@]} mutants apply, alone and in their groups"; exit 0; fi
 
 # ---- Build and test -------------------------------------------------------------------
 free_gb() { df --output=avail -BG "$WORK" | tail -1 | tr -dc 0-9; }
@@ -254,16 +269,6 @@ for img in sd netboot; do
     done
 done
 
-# ---- Plan -----------------------------------------------------------------------------
-named=() loose=() alone=()
-for n in "${SEL[@]}"; do
-    case ${EXPECT[$n]} in
-        survived|'?') loose+=("$n") ;;
-        build|build-fresh|killed) alone+=("$n") ;;
-        *) named+=("$n") ;;   # killed by the named test
-    esac
-done
-if [ "$EACH" = y ]; then alone+=("${named[@]}" "${loose[@]}"); named=() loose=(); fi
 
 # Tests named by a mutant: matched as a substring of "IMG:path::test"
 if [ ${#named[@]} -gt 1 ]; then

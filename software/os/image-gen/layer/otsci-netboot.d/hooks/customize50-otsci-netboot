@@ -18,7 +18,7 @@ printf 'nameserver %s\n' ${IGconf_lab_dns} > "$1/etc/resolv.conf"
 # No local accounts: drop the user rpi-image-gen's device layer always creates
 # (user1, with no sudo rule: user1sudo is left at none here)
 chroot "$1" userdel -r "${IGconf_device_user1}"
-ini_add /etc/lightdm/lightdm.conf LightDM user-authority-in-system-dir true
+# The greeter would list every LDAP account
 ini_set /etc/lightdm/lightdm.conf 'Seat:*' greeter-hide-users true
 insert_after /etc/pam.d/lightdm '^@include common-auth' 'auth       optional   pam_group.so'
 append_once /etc/security/group.conf piserver-hardware-groups <<'EOF'

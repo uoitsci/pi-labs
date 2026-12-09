@@ -140,7 +140,7 @@ mut_resolv() { drop $NET 'resolv.conf'; }
 mutant no-local-user netboot survived "device layer's user1 removed (LDAP users only)"
 mut_no_local_user() { drop $NET 'userdel'; }
 
-mutant lightdm-ldap netboot survived "greeter hides users, Xauthority in system dir"
+mutant lightdm-ldap netboot survived "greeter hides the LDAP users"
 mut_lightdm_ldap() { drop $NET 'lightdm.conf'; }
 
 mutant pam-group netboot survived "LDAP users get the hardware groups (gpio, i2c...)"
@@ -166,3 +166,11 @@ mut_initramfs_readable() { drop image/netboot/image.d/hooks/postimage10-tarball 
 
 mutant nfs-root netboot test_nfs_root_path "kernel command line: NFS root, RAM overlay"
 mut_nfs_root() { rm image/netboot/image.d/hooks/preimage10-nfsroot; }
+
+# ---- Requirement probes: is the reason for a hack real? -------------------------------
+# SD with stock image-rpios and initramfs-tools: drops dracut from SD and with
+# it the image/sd copy. Dracut on SD was chosen for one layer stack (72b63c0),
+# not for a function; survived = no test needs dracut on SD (2026-12-09:
+# survived, 37/37 boot tests; README decision 2).
+mutant sd-initramfs-tools sd survived "dracut on SD (needs the image/sd copy)"
+mut_sd_initramfs_tools() { subst config/otsci-sd.yaml 'layer: otsci-image-sd' 'layer: image-rpios'; }

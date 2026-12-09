@@ -211,7 +211,7 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | keystone-engine built with pip, retagged | no aarch64 wheel; its `manylinux1_aarch64` tag is invalid | none (unmaintained since 2020) |
 | our netboot tarball (postimage) | an mmdebstrap tarball target is packed before `cmdline.txt`/`config.txt` exist | — |
 | initramfs `chmod 0644` (netboot tarball) | dracut writes it 0600; the server's TFTP must read it | — |
-| `lightdm.conf` edits on netboot (hide users, Xauthority) | `lightdm.conf` is read after every `lightdm.conf.d` drop-in, so a drop-in can't override it | — |
+| `lightdm.conf` edit on netboot (hide users: the greeter would list every LDAP account) | `lightdm.conf` is read after every `lightdm.conf.d` drop-in, so a drop-in can't override it | — |
 | static `resolv.conf` on netboot | fallback until NetworkManager writes DHCP's (check on a Pi) | — |
 
 ## Spike results (2026-12-08)
@@ -250,12 +250,20 @@ Still to check on a Pi:
 - netboot: `/etc/resolv.conf` has the campus DNS servers after boot;
 - USB: the same image boots from a USB drive;
 - Chromium with a real lab notebook on a 2 GB Pi.
+- netboot: X11 programs (IDLE, through Xwayland): Xwayland's `.Xauthority`
+  is in the SSHFS home (`xwayland-xauth` hard-codes it). pi-gen's LightDM
+  `user-authority-in-system-dir` is gone: it only applies to X sessions, and
+  the session is Wayland.
 
 ## Decisions
 
 1. **One browser: Chromium.** Done.
 2. **dracut on both images** (netboot with `rootovl`, not `systemd.volatile`;
    SD/USB through our copy of `image-rpios`: see above).
+   On SD it is a choice (one generator for both), not a need: with stock
+   `image-rpios` and initramfs-tools the SD image passes every spec and boot
+   test (mutant `sd-initramfs-tools`, 2026-12-09); that would drop the
+   `image/sd` copy, at the cost of a boot test on hardware.
 3. **One layer stack** for both images: the SD image is the common stack
    plus its disk layout and local account; netboot adds one layer
    (`otsci-netboot`). Still two full builds, not one root filesystem: building
