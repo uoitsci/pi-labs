@@ -95,8 +95,8 @@ mutant labwc-keyboard sd test_labwc_keyboard "US keyboard in labwc session and g
 mut_labwc_keyboard() { subst $DESK '(?s)\nfor env_file in .*?\ndone\n' '\n'; }
 
 # ---- otsci-jupyter --------------------------------------------------------------------
-mutant setuptools sd killed "python3-setuptools: unicorn imports distutils"
-mut_setuptools() { subst layer/otsci-jupyter.yaml '^    - python3-setuptools$' '    - python3'; }
+mutant unicorn-override sd build "unicorn 2.1 over the ARM kernel's pin (2.0.1 imports distutils)"
+mut_unicorn_override() { drop layer/otsci-jupyter.d/overrides.txt '^unicorn'; }
 
 mutant keystone sd build-fresh "keystone-engine wheel built and retagged"
 mut_keystone() {   # and no --find-links: uv goes to PyPI as without the mod

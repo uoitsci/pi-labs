@@ -32,10 +32,12 @@ if ! ls "$1$wheels"/keystone_engine-0.9.2-*-linux_aarch64.whl >/dev/null 2>&1; t
 fi
 
 # --system --break-system-packages: into /usr/local, for /usr/bin/python3
+# overrides.txt: newer versions than a package pins (see there)
 install -m 0644 "${LAYER_DOTD}/requirements.txt" "$1/tmp/otsci-requirements.txt"
+install -m 0644 "${LAYER_DOTD}/overrides.txt" "$1/tmp/otsci-overrides.txt"
 in_rootfs uv pip install --system --break-system-packages --find-links "$wheels" \
-    -r /tmp/otsci-requirements.txt
-rm -f "$1/tmp/otsci-requirements.txt"
+    -r /tmp/otsci-requirements.txt --override /tmp/otsci-overrides.txt
+rm -f "$1/tmp/otsci-requirements.txt" "$1/tmp/otsci-overrides.txt"
 chroot "$1" python3 -m arm_kernel.install
 # The jupyterlab wheel ships its own menu entry (in a terminal, in both the
 # Programming and Education menus); ours in the overlay replaces it

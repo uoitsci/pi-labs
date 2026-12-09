@@ -8,8 +8,3 @@
 # X-Env-Layer-Requires: otsci-desktop
 # METAEND
 ---
-mmdebstrap:
-  packages:
-    # unicorn (the ARM kernel's emulator) still imports distutils, which
-    # Python 3.12+ only has through setuptools
-    - python3-setuptools

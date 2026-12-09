@@ -209,6 +209,7 @@ labwc `rc.xml`) were carried over from the first spike session, not re-checked.
 | `userdel` of user1 on netboot | `device-user-admin` always creates user1 | option for no local user |
 | sudo purge fails on netboot (ignored) | `device-user-admin` purges sudo when user1 has none, raspinfo needs it | none needed (it ignores the failure) |
 | keystone-engine built with pip, retagged | no aarch64 wheel; its `manylinux1_aarch64` tag is invalid | none (unmaintained since 2020) |
+| unicorn 2.1 over the ARM kernel's pin (`layer/otsci-jupyter.d/overrides.txt`) | arm-jupyter-kernel pins unicorn 2.0.1, which imports distutils (Python 3.12+: only with setuptools) | none (the kernel's last release is April 2023); fork it (GPLv3) if it ever needs code changes |
 | our netboot tarball (postimage) | an mmdebstrap tarball target is packed before `cmdline.txt`/`config.txt` exist | — |
 | initramfs `chmod 0644` (netboot tarball) | dracut writes it 0600; the server's TFTP must read it | — |
 | `lightdm.conf` edit on netboot (hide users: the greeter would list every LDAP account) | `lightdm.conf` is read after every `lightdm.conf.d` drop-in, so a drop-in can't override it | — |

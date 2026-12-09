@@ -1,0 +1,8 @@
+# Replace pins in the packages' own dependencies (uv pip install --override).
+#
+# arm-jupyter-kernel 1.1.0 (its last release, April 2023) pins
+# unicorn==2.0.1.post1, which imports distutils (gone from Python 3.12, so it
+# needed Debian's python3-setuptools). unicorn 2.1 doesn't, and has aarch64
+# wheels. Checked by the boot test's labs (they run ARM cells); the mutant
+# unicorn-override fails the build without it.
+unicorn>=2.1,<3

@@ -89,3 +89,10 @@ def test_lab_executes(guest, user, labs, lab):
         f"--ExecutePreprocessor.timeout=120 --output /tmp/executed.ipynb {json.dumps(lab)}",
         user=user, timeout=300)
     assert res.returncode == 0, res.stderr[-3000:]
+    # The ARM kernel reports an assembler or emulator error as an ordinary
+    # output ("<p>Error: ...</p>") with status ok, so nbconvert can't see it
+    executed = json.loads(guest.run("cat /tmp/executed.ipynb", user=user).stdout)
+    errors = [html for cell in executed["cells"] for out in cell.get("outputs", [])
+              for html in ["".join(out.get("data", {}).get("text/html", ""))]
+              if html.lstrip().startswith("<p>Error:")]
+    assert not errors, errors[:3]
